@@ -5,18 +5,21 @@
 - Не игнорировать dirty worktree.
 - Общаться и рассуждать **только на русском языке**.
 
-## Обязательное чтение перед задачей
-| Файл | Когда |
-|---|---|
-| `docs/agents/README.md` | Обзор docs/agents и порядок чтения |
-| `docs/agents/rules/00-core.md` | Каждая задача |
-| `docs/agents/ARCHITECTURE.md` | Backend/DDD |
-| `docs/agents/FRONTEND_ARCHITECTURE.md`, `FRONTEND_STANDARDIZATION_PLAN.md` | Vue/frontend |
-| `docs/billing-invoice-model.md` | Биллинг |
-| `docs/billing-database-analysis.md` | Схема БД и архитектура биллинга |
-| `docs/architecture-audit.md` | Аудит архитектуры: проблемы, критичность, статус рефакторинга |
-| `docs/agents/agent-rules.md` | Правила агента |
-| `docs/agents/agent-handbook.md` | Контекст проекта, визуальный рефактор, модель биллинга |
+## Чтение документации (загружать только релевантное)
+**Базовый набор — каждая задача:**
+- `docs/agents/rules/00-core.md` — PHP 8.4 стандарты, PSR-12, именование, типизация
+- `docs/agents/agent-rules.md` — правила агента (backend/frontend/billing, проверки)
+- `docs/agents/rules/01-task-preflight.md` — preflight checklist
+
+**Дополнительно — только если задача относится к области:**
+- Backend/DDD: `docs/ARCHITECTURE.md`, `docs/agents/rules/architecture-standards.md`
+- Создание домена (`make create-domain`): `docs/agents/rules/domain-blueprint.md`
+- Frontend (Vue): `docs/FRONTEND_ARCHITECTURE.md` (индекс + срезы в `docs/agents/frontend/`), `docs/FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend
+- Billing: `docs/billing-invoice-model.md`, `docs/billing-database-analysis.md`
+- Аудит/статус рефакторинга: `docs/architecture-audit.md`
+- Контекст проекта, визуальный рефактор: `docs/agents/agent-handbook.md`
+
+Не грузить доки вне вашей области задачи — это тратит токены без пользы.
 
 ## Key make commands
 - `make up` / `make down` / `make restart` — containers

@@ -16,12 +16,16 @@
 
 ## Что читать первым
 
+**Базовый набор (каждая задача):**
 1. `../AGENTS.md`
 2. `rules/00-core.md`
 3. `agent-rules.md`
-4. `agent-handbook.md`
-5. `rules/01-task-preflight.md`
-6. `rules/architecture-standards.md`
-7. `../ARCHITECTURE.md`
-8. `../FRONTEND_ARCHITECTURE.md` (если задача по frontend)
-9. `../FRONTEND_STANDARDIZATION_PLAN.md` (если задача по frontend)
+4. `rules/01-task-preflight.md`
+
+**Дополнительно — только по области задачи:**
+- Backend/DDD: `rules/architecture-standards.md`, `../ARCHITECTURE.md`
+- Создание домена: `rules/domain-blueprint.md`
+- Frontend: `../FRONTEND_ARCHITECTURE.md` (индекс + срезы `frontend/`); `../FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend
+- Billing: `docs/billing-invoice-model.md`, `docs/billing-database-analysis.md`
+- Аудит рефакторинга: `docs/architecture-audit.md`
+- Контекст проекта: `agent-handbook.md`

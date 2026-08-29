@@ -29,4 +29,4 @@
 ## Правила агента
 - Перед каждой задачей агент обязан выполнить preflight из `docs/agents/rules/01-task-preflight.md`.
 - Backend/DDD задачи сверять с `ARCHITECTURE.md`.
-- Frontend/Vue задачи сверять с `FRONTEND_ARCHITECTURE.md` и `FRONTEND_STANDARDIZATION_PLAN.md`.
+- Frontend/Vue задачи сверять с `FRONTEND_ARCHITECTURE.md` (индекс + срезы `docs/agents/frontend/`). `FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend.

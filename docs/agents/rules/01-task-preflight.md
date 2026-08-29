@@ -8,7 +8,7 @@
 - Проверь `git status --short` и не трогай чужие изменения.
 - Сверься с обязательными правилами из `docs/agents/rules/*.md`.
 - Для backend/architecture задач учитывай `ARCHITECTURE.md`.
-- Для frontend задач учитывай `FRONTEND_ARCHITECTURE.md` и `FRONTEND_STANDARDIZATION_PLAN.md`.
+- Для frontend задач учитывай `FRONTEND_ARCHITECTURE.md` (индекс + срезы `docs/agents/frontend/`). `FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend.
 - Для refactoring/jobs/use-case/event задач учитывай `docs/agents/rules/domain-blueprint.md` (если файл существует).
 - Для команд runtime всегда учитывай `docs/agents/rules/docker-environment.md`.
 - Если в sandbox возникает ошибка окружения (например `bwrap`, `Operation not permitted`, loopback/net namespace), сразу повторяй команду с `require_escalated` и дальше работай без sandbox для этой задачи.

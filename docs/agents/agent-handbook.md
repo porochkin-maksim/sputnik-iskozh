@@ -39,6 +39,8 @@
 
 ## 3. Текущий важный billing-контекст
 
+> Полная модель invoice/service-link — канон в `docs/billing-invoice-model.md`. Здесь — краткий контекст для агента.
+
 ### Invoice model
 - `REGULAR` invoice — основной периодный счёт для `account + period`.
 - `INCOME` / `OUTCOME` — отдельные финансовые документы для дополнительных сценариев.
@@ -60,6 +62,9 @@
 - Для электрических начислений логика должна работать через service-specific invoice, а не через `REGULAR`.
 
 ## 4. Frontend state
+
+> Frontend-архитектура и правила — канон в `docs/FRONTEND_ARCHITECTURE.md` (индекс + срезы `docs/agents/frontend/`).
+> `FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend.
 
 ### Визуальная цель
 - Public и profile должны быть визуально близкими.
@@ -97,7 +102,7 @@
 - `docs/agents/agent-rules.md` — обязательные правила агента (краткая сводка)
 - `ARCHITECTURE.md` — backend/DDD правила.
 - `FRONTEND_ARCHITECTURE.md` — frontend архитектура.
-- `FRONTEND_STANDARDIZATION_PLAN.md` — frontend-стандартизация.
+- `FRONTEND_STANDARDIZATION_PLAN.md` — только для задач по стандартизации/рефактору frontend.
 - `docs/public-profile-visual-refactor-plan.md` — визуальный рефактор public/profile.
 - `docs/visual-style-refactor-plan.md` — общий визуальный рефактор.
 - `docs/billing-invoice-model.md` — модель invoice/service-link.
@@ -133,7 +138,7 @@
 - читать `docs/agents/rules/00-core.md`;
 - выполнять preflight из `docs/agents/rules/01-task-preflight.md`;
 - смотреть `ARCHITECTURE.md`;
-- смотреть `FRONTEND_ARCHITECTURE.md` и `FRONTEND_STANDARDIZATION_PLAN.md` для Vue;
+- смотреть `docs/FRONTEND_ARCHITECTURE.md` (индекс + срезы) для Vue; `FRONTEND_STANDARDIZATION_PLAN.md` — только для стандартизации frontend;
 - не забывать, что бизнес-логика должна жить в `core/App/*`;
 - проверять, не ломается ли current worktree.
 
