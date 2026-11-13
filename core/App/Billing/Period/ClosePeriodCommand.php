@@ -158,7 +158,7 @@ readonly class ClosePeriodCommand
                 ->setQuantity($quantity)
                 ->setInvoiceId($nextInvoice->getId())
                 ->setServiceId($nextDebtService->getId())
-                ->setOriginalServiceId($claim->getServiceId())
+                ->setOriginalServiceId($claim->getEffectiveServiceId())
                 ->setOriginalClaimId($claim->getId())
                 ->setTariff($claim->getTariff())
                 ->setCost($delta)

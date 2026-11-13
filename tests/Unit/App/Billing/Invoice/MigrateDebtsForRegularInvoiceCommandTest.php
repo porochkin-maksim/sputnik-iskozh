@@ -178,4 +178,44 @@ class MigrateDebtsForRegularInvoiceCommandTest extends TestCase
 
         $this->command->execute(10);
     }
+
+    public function test_execute_keeps_real_service_for_debt_of_debt(): void
+    {
+        $invoice = (new InvoiceEntity)
+            ->setId(10)
+            ->setType(InvoiceTypeEnum::REGULAR)
+            ->setPeriodId(3)
+            ->setAccountId(5)
+        ;
+
+        // прошлогодний долг: услуга DEBT (7), настоящая услуга — членские (1)
+        $oldDebtClaim = (new ClaimEntity)
+            ->setId(99)
+            ->setServiceId(7)
+            ->setOriginalServiceId(1)
+            ->setCost(300.0)
+            ->setPaid(0.0)
+            ->setTariff(100.0)
+        ;
+
+        $debtService = (new ServiceEntity)->setId(11)->setType(ServiceTypeEnum::DEBT)->setName('Долг');
+
+        $this->invoiceService->method('getById')->with(10)->willReturn($invoice);
+        $this->debtMigrationService->method('getUnmigratedOldDebts')->willReturn(new ClaimCollection([$oldDebtClaim]));
+        $this->debtMigrationService->method('resolveDebtClaimName')->willReturn('Долг');
+        $this->serviceService->method('getByPeriodId')->with(3)->willReturn(new ServiceCollection([$debtService]));
+
+        $this->claimService->expects($this->once())
+            ->method('save')
+            ->with($this->callback(function (ClaimEntity $claim) {
+                $this->assertSame(11, $claim->getServiceId());
+                $this->assertSame(1, $claim->getOriginalServiceId());
+
+                return true;
+            }))
+            ->willReturnArgument(0)
+        ;
+
+        $this->command->execute(10);
+    }
 }

@@ -54,7 +54,7 @@ readonly class MigrateDebtsForRegularInvoiceCommand
                 ->setQuantity($oldDebtClaim->getDelta() / $oldDebtClaim->getTariff())
                 ->setInvoiceId($invoice->getId())
                 ->setServiceId($newDebtService->getId())
-                ->setOriginalServiceId($oldDebtClaim->getServiceId())
+                ->setOriginalServiceId($oldDebtClaim->getEffectiveServiceId())
                 ->setOriginalClaimId($oldDebtClaim->getId())
                 ->setTariff($oldDebtClaim->getTariff())
                 ->setCost($oldDebtClaim->getDelta())

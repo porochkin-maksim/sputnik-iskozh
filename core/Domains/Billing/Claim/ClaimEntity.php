@@ -73,6 +73,15 @@ class ClaimEntity
         return $this;
     }
 
+    /**
+     * Настоящая услуга начисления: у долга (услуга DEBT) — услуга исходного начисления.
+     * Единственное место, где это определяется.
+     */
+    public function getEffectiveServiceId(): ?int
+    {
+        return $this->originalServiceId ?? $this->serviceId;
+    }
+
     public function getOriginalClaimId(): ?int
     {
         return $this->originalClaimId;

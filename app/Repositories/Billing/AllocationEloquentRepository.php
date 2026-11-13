@@ -1,0 +1,132 @@
+<?php declare(strict_types=1);
+
+namespace App\Repositories\Billing;
+
+use App\Models\Billing\Allocation;
+use App\Repositories\Shared\Cache\CacheLocator;
+use App\Repositories\Shared\DB\RepositoryTrait;
+use Core\Contracts\RepositoryDataMapperInterface;
+use Core\Domains\Billing\Allocation\AllocationCollection;
+use Core\Domains\Billing\Allocation\AllocationEntity;
+use Core\Domains\Billing\Allocation\AllocationRepositoryInterface;
+use Core\Domains\Billing\Allocation\AllocationSearcher;
+use Core\Domains\Billing\Allocation\AllocationSearchResponse;
+use Core\Repositories\RepositoryConfig;
+use Core\Repositories\SearcherInterface;
+use Illuminate\Database\Eloquent\Builder;
+
+class AllocationEloquentRepository implements AllocationRepositoryInterface
+{
+    use RepositoryTrait;
+
+    public function __construct(
+        private readonly AllocationEloquentMapper $mapper,
+    )
+    {
+    }
+
+    protected function repositoryConfig(): RepositoryConfig
+    {
+        return new RepositoryConfig(
+            modelClass         : Allocation::class,
+            table              : Allocation::TABLE,
+            collectionClass    : AllocationCollection::class,
+            searchResponseClass: AllocationSearchResponse::class,
+            searcherClass      : AllocationSearcher::class,
+        );
+    }
+
+    protected function getMapper(): RepositoryDataMapperInterface
+    {
+        return $this->mapper;
+    }
+
+    public function search(SearcherInterface $searcher): AllocationSearchResponse
+    {
+        return $this->searchModels($searcher);
+    }
+
+    public function getById(?int $id): ?AllocationEntity
+    {
+        /** @var Allocation|null $model */
+        $model = $this->getModelById($id);
+
+        return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
+    }
+
+    public function create(AllocationEntity $allocation): AllocationEntity
+    {
+        if ($allocation->getId() !== null) {
+            throw new \LogicException('Списание уже сохранено и не может быть изменено');
+        }
+
+        /** @var Allocation $model */
+        $model = $this->mapper->makeRepositoryDataFromEntity($allocation, null);
+        $model->save();
+
+        return $this->mapper->makeEntityFromRepositoryData($model);
+    }
+
+    public function markReversed(AllocationEntity $allocation): AllocationEntity
+    {
+        if ($allocation->getId() === null || $allocation->getReversedAt() === null) {
+            throw new \LogicException('Сторно возможно только для сохранённого и сторнированного списания');
+        }
+
+        $updated = Allocation::query()
+            ->whereKey($allocation->getId())
+            ->whereNull(Allocation::REVERSED_AT)
+            ->update([
+                Allocation::REVERSED_AT => $allocation->getReversedAt(),
+                Allocation::REVERSED_BY => $allocation->getReversedBy(),
+            ]);
+
+        if ($updated === 0) {
+            throw new \LogicException('Списание не найдено или уже сторнировано');
+        }
+
+        CacheLocator::LocalCache()->drop($this->cacheKey($allocation->getId()));
+
+        return $this->getById($allocation->getId());
+    }
+
+    public function getActiveAllocatedSumByPaymentId(int $paymentId): float
+    {
+        return (float) Allocation::query()
+            ->where(Allocation::PAYMENT_ID, $paymentId)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->sum(Allocation::AMOUNT);
+    }
+
+    public function getActiveAllocatedSumByClaimId(int $claimId): float
+    {
+        return (float) Allocation::query()
+            ->where(Allocation::CLAIM_ID, $claimId)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->sum(Allocation::AMOUNT);
+    }
+
+    public function getActiveAllocatedSumByAccountId(int $accountId): float
+    {
+        return (float) Allocation::query()
+            ->where(Allocation::ACCOUNT_ID, $accountId)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->sum(Allocation::AMOUNT);
+    }
+
+    public function hasActiveByPaymentId(int $paymentId): bool
+    {
+        return Allocation::query()
+            ->where(Allocation::PAYMENT_ID, $paymentId)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->exists();
+    }
+
+    public function hasActiveByClaimId(int $claimId): bool
+    {
+        return Allocation::query()
+            ->where(Allocation::CLAIM_ID, $claimId)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->exists();
+    }
+}

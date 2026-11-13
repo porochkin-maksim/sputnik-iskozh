@@ -1,0 +1,28 @@
+<?php declare(strict_types=1);
+
+namespace Core\Domains\Billing\Allocation;
+
+use Core\Repositories\SearcherInterface;
+
+interface AllocationRepositoryInterface
+{
+    public function search(SearcherInterface $searcher): AllocationSearchResponse;
+
+    /** Только вставка новой записи: списание неизменяемо. */
+    public function create(AllocationEntity $allocation): AllocationEntity;
+
+    /** Фиксирует сторно (reversed_at/reversed_by) один раз; остальные поля не меняются. */
+    public function markReversed(AllocationEntity $allocation): AllocationEntity;
+
+    public function getById(?int $id): ?AllocationEntity;
+
+    public function getActiveAllocatedSumByPaymentId(int $paymentId): float;
+
+    public function getActiveAllocatedSumByClaimId(int $claimId): float;
+
+    public function getActiveAllocatedSumByAccountId(int $accountId): float;
+
+    public function hasActiveByPaymentId(int $paymentId): bool;
+
+    public function hasActiveByClaimId(int $claimId): bool;
+}
