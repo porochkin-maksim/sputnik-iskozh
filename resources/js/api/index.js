@@ -187,24 +187,6 @@ export function ApiAdminEmailsShow(email, getParams = {}, postData = null) {
     return apiClient.get(makeQuery('/admin/emails/'+email+'', getParams), prepareRequestData(postData));
 }
 
-export function ApiAdminErrorLogsDetails(filename,index, getParams = {}, postData = null) {
-    // see admin.error-logs.details
-    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@details
-    return apiClient.get(makeQuery('/admin/error-logs/'+filename+'/details/'+index+'', getParams), prepareRequestData(postData));
-}
-
-export function ApiAdminErrorLogsIndex(getParams = {}, postData = null) {
-    // see admin.error-logs.index
-    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@index
-    return apiClient.get(makeQuery('/admin/error-logs', getParams), prepareRequestData(postData));
-}
-
-export function ApiAdminErrorLogsShow(filename, getParams = {}, postData = null) {
-    // see admin.error-logs.show
-    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@show
-    return apiClient.get(makeQuery('/admin/error-logs/'+filename+'', getParams), prepareRequestData(postData));
-}
-
 export function ApiAdminHelpDeskIndex(getParams = {}, postData = null) {
     // see admin.help-desk.index
     // controller: App\Http\Controllers\Admin\HelpDesk\IndexPageController
@@ -419,6 +401,36 @@ export function ApiAdminLoginLinkSend(userId, getParams = {}, postData = null) {
     // see admin.login-link.send
     // controller: App\Http\Controllers\Admin\System\QrCodeController@makeLoginLinkAndSendEmail
     return apiClient.post(makeQuery('/admin/users/json/qr/send-login-link/'+userId+'', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminLogsDestroy(type,filename, getParams = {}, postData = null) {
+    // see admin.logs.destroy
+    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@destroy
+    return apiClient.delete(makeQuery('/admin/logs/'+type+'/'+filename+'', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminLogsDestroyType(type, getParams = {}, postData = null) {
+    // see admin.logs.destroy-type
+    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@destroyType
+    return apiClient.delete(makeQuery('/admin/logs/'+type+'', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminLogsDetails(type,filename,index, getParams = {}, postData = null) {
+    // see admin.logs.details
+    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@details
+    return apiClient.get(makeQuery('/admin/logs/'+type+'/'+filename+'/details/'+index+'', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminLogsIndex(getParams = {}, postData = null) {
+    // see admin.logs.index
+    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@index
+    return apiClient.get(makeQuery('/admin/logs', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminLogsShow(type,filename, getParams = {}, postData = null) {
+    // see admin.logs.show
+    // controller: App\Http\Controllers\Admin\System\ErrorLogsController@show
+    return apiClient.get(makeQuery('/admin/logs/'+type+'/'+filename+'', getParams), prepareRequestData(postData));
 }
 
 export function ApiAdminNewPaymentDelete(id, getParams = {}, postData = null) {

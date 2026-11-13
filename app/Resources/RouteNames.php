@@ -258,7 +258,11 @@ abstract class RouteNames
     public const string ADMIN_SELECTS_PERIODS        = 'admin.selects.periods';
     public const string ADMIN_SELECTS_COUNTERS       = 'admin.selects.counters';
     public const string ADMIN_SELECTS_SERVICES_TYPES = 'admin.selects.services-types';
-    public const string ADMIN_ERRORS                 = 'admin.error-logs.index';
+    public const string ADMIN_LOGS                   = 'admin.logs.index';
+    public const string ADMIN_LOGS_SHOW              = 'admin.logs.show';
+    public const string ADMIN_LOGS_DETAILS           = 'admin.logs.details';
+    public const string ADMIN_LOGS_DESTROY           = 'admin.logs.destroy';
+    public const string ADMIN_LOGS_DESTROY_TYPE      = 'admin.logs.destroy-type';
     public const string ADMIN_EMAILS                 = 'admin.emails.index';
 
     public const string ADMIN_HELP_DESK              = 'admin.help-desk';
@@ -332,7 +336,7 @@ abstract class RouteNames
             self::ADMIN_INVOICE_INDEX                 => 'Счета',
             self::ADMIN_NEW_PAYMENT_INDEX             => 'Новые платежи',
             self::ADMIN_REQUEST_COUNTER_HISTORY_INDEX => 'Счётчики',
-            self::ADMIN_ERRORS                        => 'Журнал ошибок',
+            self::ADMIN_LOGS                          => 'Журнал логов',
             self::ADMIN_EMAILS                        => 'История писем',
             self::ADMIN_QUEUE                         => 'Очереди',
             self::HISTORY_CHANGES                     => 'История изменений',

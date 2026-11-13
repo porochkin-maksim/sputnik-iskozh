@@ -175,10 +175,10 @@ $cutRouteNameFn = static function (string $routeName) {
                 @endif
 
                 @if($authRole->canAccessAdmin())
-                    <a class="@if(Route::is('admin.error-logs.*')) active-link @endif"
-                       href="{{ route(RouteNames::ADMIN_ERRORS) }}">
+                    <a class="@if(Route::is('admin.logs.*')) active-link @endif"
+                       href="{{ route(RouteNames::ADMIN_LOGS) }}">
                         <i class="fa fa-exclamation-triangle me-2"></i>
-                        <span>{{ RouteNames::name(RouteNames::ADMIN_ERRORS) }}</span>
+                        <span>{{ RouteNames::name(RouteNames::ADMIN_LOGS) }}</span>
                     </a>
                 @endif
 

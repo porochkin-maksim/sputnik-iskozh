@@ -59,10 +59,17 @@ Route::group(['middleware' => MiddlewareNames::AUTH, 'prefix' => 'admin'], stati
             ])
         ;
 
-        // просмотр ошибок
-        Route::get('error-logs', [Controllers\Admin\System\ErrorLogsController::class, 'index'])->name('admin.error-logs.index');
-        Route::get('error-logs/{filename}', [Controllers\Admin\System\ErrorLogsController::class, 'show'])->name('admin.error-logs.show');
-        Route::get('error-logs/{filename}/details/{index}', [Controllers\Admin\System\ErrorLogsController::class, 'details'])->name('admin.error-logs.details');
+        // журнал логов: все типы из storage/logs
+        Route::group(['prefix' => 'logs'], static function () {
+            Route::get('/', [Controllers\Admin\System\ErrorLogsController::class, 'index'])->name(RouteNames::ADMIN_LOGS);
+            Route::get('{type}/{filename}', [Controllers\Admin\System\ErrorLogsController::class, 'show'])->name(RouteNames::ADMIN_LOGS_SHOW);
+            Route::get('{type}/{filename}/details/{index}', [Controllers\Admin\System\ErrorLogsController::class, 'details'])
+                ->name(RouteNames::ADMIN_LOGS_DETAILS)
+                ->whereNumber('index')
+            ;
+            Route::delete('{type}/{filename}', [Controllers\Admin\System\ErrorLogsController::class, 'destroy'])->name(RouteNames::ADMIN_LOGS_DESTROY);
+            Route::delete('{type}', [Controllers\Admin\System\ErrorLogsController::class, 'destroyType'])->name(RouteNames::ADMIN_LOGS_DESTROY_TYPE);
+        });
 
         // Управление очередями
         Route::group(['prefix' => 'queue'], static function () {

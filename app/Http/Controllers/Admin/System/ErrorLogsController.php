@@ -3,93 +3,123 @@
 namespace App\Http\Controllers\Admin\System;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Contracts\Filesystem\FileNotFoundException;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\File;
+use App\Resources\RouteNames;
+use App\Services\Logs\LogFile;
+use App\Services\Logs\LogFileStorage;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use lc;
 
+/**
+ * Журнал логов: файлы всех типов из storage/logs.
+ * Смотреть может любой, у кого есть доступ в админку; удалять — только суперадмин.
+ */
 class ErrorLogsController extends Controller
 {
-    public function index()
+    public function __construct(
+        private readonly LogFileStorage $storage,
+    )
     {
-        $logsPath = storage_path('logs/errors');
-        $errorLogs = collect(File::files($logsPath))
-            ->filter(fn(\SplFileInfo $file) => str_contains($file->getFilename(), 'error'))
-            ->map(fn($file) => [
-                'name' => $file->getFilename(),
-                'size' => $file->getSize(),
-                'modified' => $file->getMTime(),
-                'path' => $file->getPathname(),
-            ])
-            ->sortByDesc('modified')
-            ->values();
+    }
+
+    public function index(): View
+    {
+        $groups = [];
+        foreach ($this->storage->filesByType() as $type => $files) {
+            $groups[] = [
+                'type'  => $type,
+                'title' => $this->storage->title($type),
+                'files' => $files,
+            ];
+        }
 
         return view('pages.admin.system.error-logs-index', [
-            'logs' => $errorLogs,
+            'groups'    => $groups,
+            'canDelete' => $this->canDelete(),
         ]);
     }
 
-    /**
-     * @throws FileNotFoundException
-     */
-    public function show(string $filename)
+    public function show(string $type, string $filename): View
     {
-        $entries = $this->getValues($filename);
+        $file    = $this->findOrFail($type, $filename);
+        $entries = $this->storage->jsonEntries($file);
 
+        if ($entries === null) {
+            return view('pages.admin.system.error-logs-text', [
+                'file'      => $file,
+                'title'     => $this->storage->title($type),
+                'content'   => $this->storage->tail($file),
+                'canDelete' => $this->canDelete(),
+            ]);
+        }
+
+        // Свежие записи первыми; ключ — номер записи в файле, по нему открываются подробности
         return view('pages.admin.system.error-logs-show', [
-            'filename' => $filename,
-            'entries' => $entries,
+            'file'      => $file,
+            'title'     => $this->storage->title($type),
+            'entries'   => array_reverse($entries, true),
+            'canDelete' => $this->canDelete(),
         ]);
     }
 
-    /**
-     * @throws FileNotFoundException
-     */
-    public function details(string $filename, int $index)
+    public function details(string $type, string $filename, int $index): View
     {
-        $entries = $this->getValues($filename);
+        $file    = $this->findOrFail($type, $filename);
+        $entries = $this->storage->jsonEntries($file) ?? [];
 
-        if (!isset($entries[$index])) {
+        if ( ! isset($entries[$index])) {
             abort(404);
         }
 
         return view('pages.admin.system.error-logs-details', [
-            'filename' => $filename,
+            'file'  => $file,
             'entry' => $entries[$index],
             'index' => $index,
         ]);
     }
 
-    /**
-     * @param string $filename
-     *
-     * @return mixed
-     * @throws FileNotFoundException
-     */
-    public function getValues(string $filename)
+    public function destroy(string $type, string $filename): RedirectResponse
     {
-        $logPath = storage_path('logs/errors/' . $filename);
+        $this->authorizeDelete();
 
-        if ( ! File::exists($logPath)) {
+        $this->storage->delete($this->findOrFail($type, $filename));
+
+        return redirect()
+            ->route(RouteNames::ADMIN_LOGS)
+            ->with('success', "Файл {$filename} удалён")
+        ;
+    }
+
+    public function destroyType(string $type): RedirectResponse
+    {
+        $this->authorizeDelete();
+
+        if ( ! $this->storage->hasType($type)) {
             abort(404);
         }
 
-        $content = File::get($logPath);
-        /** @var Collection $entries */
-        $entries = collect(explode("\n", $content))
-            ->filter()
-            ->map(function ($entry) {
-                $decoded = json_decode($entry);
-                if (json_last_error() !== JSON_ERROR_NONE || ! is_object($decoded)) {
-                    return null;
-                }
+        $deleted = $this->storage->deleteAll($type);
 
-                return $decoded;
-            })
-            ->filter()
-            ->values()
-            ->sortByDesc('datetime')
+        return redirect()
+            ->route(RouteNames::ADMIN_LOGS)
+            ->with('success', sprintf('Удалено файлов: %d (%s)', $deleted, $this->storage->title($type)))
         ;
-
-        return $entries;
     }
-} 
+
+    private function findOrFail(string $type, string $filename): LogFile
+    {
+        return $this->storage->find($type, $filename) ?? abort(404);
+    }
+
+    private function canDelete(): bool
+    {
+        return lc::roleDecorator()->isSuperAdmin();
+    }
+
+    private function authorizeDelete(): void
+    {
+        if ( ! $this->canDelete()) {
+            abort(403);
+        }
+    }
+}

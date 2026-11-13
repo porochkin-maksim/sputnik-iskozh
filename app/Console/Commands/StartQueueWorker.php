@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Queue\QueueEnum;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
 class StartQueueWorker extends Command
@@ -33,7 +34,9 @@ class StartQueueWorker extends Command
     private function startWorker(string $queue, int $workerNumber): void
     {
         $command = "php artisan queue:work database --queue={$queue} --stop-when-empty --sleep=3 --tries=3 --timeout=600 --verbose";
-        $logFile = storage_path("logs/queue-{$queue}-worker-{$workerNumber}.log");
+        $logDirectory = storage_path('logs/queue');
+        File::ensureDirectoryExists($logDirectory);
+        $logFile = sprintf('%s/worker-%s-%d-%s.log', $logDirectory, $queue, $workerNumber, date('Y-m-d'));
 
         // Проверяем, не запущен ли уже такой воркер
         $processName = "queue:work database --queue={$queue}";
@@ -45,7 +48,7 @@ class StartQueueWorker extends Command
         }
 
         // Запускаем воркер в фоновом режиме
-        $command .= " > {$logFile} 2>&1 &";
+        $command .= " >> {$logFile} 2>&1 &";
 
         try {
             exec($command);

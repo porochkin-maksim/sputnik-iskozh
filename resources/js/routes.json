@@ -258,32 +258,6 @@
             "email": "{email}"
         }
     },
-    "adminErrorLogsDetails": {
-        "name": "admin.error-logs.details",
-        "displayName": "",
-        "method": "get",
-        "uri": "\/admin\/error-logs\/{filename}\/details\/{index}",
-        "args": {
-            "filename": "{filename}",
-            "index": "{index}"
-        }
-    },
-    "adminErrorLogsIndex": {
-        "name": "admin.error-logs.index",
-        "displayName": "\u0416\u0443\u0440\u043d\u0430\u043b \u043e\u0448\u0438\u0431\u043e\u043a",
-        "method": "get",
-        "uri": "\/admin\/error-logs",
-        "args": []
-    },
-    "adminErrorLogsShow": {
-        "name": "admin.error-logs.show",
-        "displayName": "",
-        "method": "get",
-        "uri": "\/admin\/error-logs\/{filename}",
-        "args": {
-            "filename": "{filename}"
-        }
-    },
     "adminHelpDeskIndex": {
         "name": "admin.help-desk.index",
         "displayName": "\u0417\u0430\u044f\u0432\u043a\u0438",
@@ -579,6 +553,53 @@
         "uri": "\/admin\/users\/json\/qr\/send-login-link\/{userId}",
         "args": {
             "userId": "{userId}"
+        }
+    },
+    "adminLogsDestroy": {
+        "name": "admin.logs.destroy",
+        "displayName": "",
+        "method": "delete",
+        "uri": "\/admin\/logs\/{type}\/{filename}",
+        "args": {
+            "type": "{type}",
+            "filename": "{filename}"
+        }
+    },
+    "adminLogsDestroyType": {
+        "name": "admin.logs.destroy-type",
+        "displayName": "",
+        "method": "delete",
+        "uri": "\/admin\/logs\/{type}",
+        "args": {
+            "type": "{type}"
+        }
+    },
+    "adminLogsDetails": {
+        "name": "admin.logs.details",
+        "displayName": "",
+        "method": "get",
+        "uri": "\/admin\/logs\/{type}\/{filename}\/details\/{index}",
+        "args": {
+            "type": "{type}",
+            "filename": "{filename}",
+            "index": "{index}"
+        }
+    },
+    "adminLogsIndex": {
+        "name": "admin.logs.index",
+        "displayName": "\u0416\u0443\u0440\u043d\u0430\u043b \u043b\u043e\u0433\u043e\u0432",
+        "method": "get",
+        "uri": "\/admin\/logs",
+        "args": []
+    },
+    "adminLogsShow": {
+        "name": "admin.logs.show",
+        "displayName": "",
+        "method": "get",
+        "uri": "\/admin\/logs\/{type}\/{filename}",
+        "args": {
+            "type": "{type}",
+            "filename": "{filename}"
         }
     },
     "adminNewPaymentDelete": {

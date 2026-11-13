@@ -9,11 +9,13 @@
 php artisan schedule:clear-cache
 
 # Создание директории для логов, если её нет
-mkdir -p /var/www/html/storage/logs
+LOG_DIR=/var/www/html/storage/logs/schedule
+mkdir -p "$LOG_DIR"
 
 # Запуск планировщика в бесконечном цикле
 while [ true ]
 do
-    php artisan schedule:run >> /var/www/html/storage/logs/schedule.log 2>&1
+    # Отдельный файл на каждый день; устаревшие удаляет storage:logs:clear-unused-files
+    php artisan schedule:run >> "$LOG_DIR/run-$(date +%F).log" 2>&1
     sleep 60
 done

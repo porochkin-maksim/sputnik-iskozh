@@ -10,6 +10,8 @@ use App\Listeners\CounterHistory\DispatchCounterHistoriesLinkedCheckClaimListene
 use App\Listeners\CounterHistory\DispatchCheckClaimForCounterChangeListener;
 use App\Listeners\HelpDesk\SendTicketCreatedNotificationListener;
 use App\Listeners\HistoryChanges\DispatchCreateHistoryJobListener;
+use App\Listeners\Infra\LogIntegrationRequestListener;
+use App\Listeners\Infra\LogJobLifecycleListener;
 use App\Listeners\LogSentEmailListener;
 use Core\Domains\Account\Events\ImportAccountsSaveRequested;
 use Core\Domains\Billing\Events\ImportPaymentsSaveRequested;
@@ -67,6 +69,25 @@ class EventServiceProvider extends ServiceProvider
         HistoryChangesSaveRequested::class        => [
             DispatchCreateHistoryJobListener::class,
         ],
+    ];
+
+    /**
+     * Подписчики на группы событий инфраструктуры (очередь, HTTP-клиент).
+     *
+     * @var array<int, class-string>
+     */
+    protected $subscribe = [
+        LogJobLifecycleListener::class,
+        LogIntegrationRequestListener::class,
+    ];
+
+    /**
+     * Журнал джобов хранит время старта между событиями одного джоба.
+     *
+     * @var array<int, class-string>
+     */
+    public array $singletons = [
+        LogJobLifecycleListener::class,
     ];
 
     /**

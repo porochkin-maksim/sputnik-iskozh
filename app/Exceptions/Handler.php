@@ -2,15 +2,30 @@
 
 namespace App\Exceptions;
 
+use App\Mail\Infra\ErrorOccurredEmail;
+use Core\Contracts\MailSenderInterface;
 use Core\Exceptions\ValidationException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use lc;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class Handler extends ExceptionHandler
 {
+    private const int ERROR_EMAIL_INTERVAL_SECONDS = 900;
+
+    /**
+     * Ошибки ввода пользователя — не сбой приложения, в лог не пишутся.
+     *
+     * @var array<int, class-string<Throwable>>
+     */
+    protected $dontReport = [
+        ValidationException::class,
+    ];
+
     /**
      * The list of the inputs that are never flashed to the session on validation exceptions.
      *
@@ -27,9 +42,10 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
+        // stop(): исключение пишется только в канал errors, без дубля в канал по умолчанию
         $this->reportable(function (Throwable $e) {
             $this->logError($e);
-        });
+        })->stop();
 
         $this->renderable(function (ValidationException $e, $request) {
             if ($request->expectsJson()) {
@@ -74,7 +90,6 @@ class Handler extends ExceptionHandler
         $context = [
             'timestamp'     => now()->toDateTimeString(),
             'exceptionType' => get_class($e),
-            'userId'        => lc::user()->getId(),
             'userName'      => lc::userDecorator()->getFullName(),
             'url'           => $request?->fullUrl(),
             'method'        => $request?->method(),
@@ -87,6 +102,35 @@ class Handler extends ExceptionHandler
         ];
 
         Log::channel('errors')->error($e->getMessage(), $context);
+
+        $this->notifyAdmin($e, $request?->fullUrl());
+    }
+
+    /**
+     * Письмо администратору: только на бою и не чаще раза в 15 минут на одну и ту же ошибку.
+     */
+    private function notifyAdmin(Throwable $e, ?string $url): void
+    {
+        if ( ! app()->environment('production')) {
+            return;
+        }
+
+        try {
+            RateLimiter::attempt(
+                'error-email:' . sha1($e::class . $e->getFile() . $e->getLine()),
+                1,
+                static fn() => app(MailSenderInterface::class)->send(new ErrorOccurredEmail(
+                    (string) config('mail.emails.admin'),
+                    $e,
+                    $url,
+                    Context::get('request_id'),
+                )),
+                self::ERROR_EMAIL_INTERVAL_SECONDS,
+            );
+        }
+        catch (Throwable) {
+            // Сбой почты или кеша не должен мешать обработке исходной ошибки
+        }
     }
 
     /**

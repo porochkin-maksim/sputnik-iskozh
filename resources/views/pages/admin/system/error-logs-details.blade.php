@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Resources\RouteNames;
 use App\Resources\Views\SectionNames;
 use Carbon\Carbon;
 use Core\Shared\Helpers\DateTime\DateTimeFormat;
@@ -8,7 +9,7 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
 
 @extends('layouts.admin-layout')
 
-@section(SectionNames::TITLE, 'Детали ошибки')
+@section(SectionNames::TITLE, 'Запись лога')
 
 @section(SectionNames::CONTENT)
     <div class="container-fluid">
@@ -18,12 +19,12 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
                     <x-slot:header>
                         <x-admin.card-header>
                             <x-slot:title>
-                                <h3 class="card-title m-0">Детали ошибки из файла: {{ $filename }}</h3>
+                                <h3 class="card-title m-0">Запись из файла: {{ $file->name }}</h3>
                             </x-slot:title>
                             <x-slot:tools>
-                                <a href="{{ route('admin.error-logs.show', $filename) }}"
+                                <a href="{{ route(RouteNames::ADMIN_LOGS_SHOW, ['type' => $file->type, 'filename' => $file->name]) }}"
                                    class="btn btn-default btn-sm text-nowrap">
-                                    <i class="fa fa-arrow-left"></i> Назад к списку ошибок
+                                    <i class="fa fa-arrow-left"></i> Назад к записям
                                 </a>
                             </x-slot:tools>
                         </x-admin.card-header>
@@ -41,14 +42,14 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
                                     <th>Уровень</th>
                                     <td>
                                         <span class="fw-bold text-{{
-                                            match($entry->level_name) {
+                                            match($entry->level_name ?? '') {
                                                 'ERROR' => 'danger',
                                                 'WARNING' => 'warning',
                                                 'INFO' => 'info',
                                                 default => 'secondary'
                                             }
                                         }}">
-                                            {{ $entry->level_name }}
+                                            {{ $entry->level_name ?? '' }}
                                         </span>
                                     </td>
                                 </tr>
@@ -61,7 +62,11 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
                         <div class="col-12">
                             <h4>Контекст</h4>
                             @php
-                                $context = clone $entry->context;
+                                $context = clone ($entry->context ?? new stdClass());
+                                // Метка запроса (request_id, user_id) приходит отдельным полем extra
+                                foreach ((array) ($entry->extra ?? []) as $extraKey => $extraValue) {
+                                    $context->{$extraKey} ??= $extraValue;
+                                }
                                 if (isset($context->trace)) {
                                     unset($context->trace);
                                 }

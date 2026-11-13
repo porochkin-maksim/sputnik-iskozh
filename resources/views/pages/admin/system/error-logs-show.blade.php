@@ -1,5 +1,6 @@
 <?php declare(strict_types=1);
 
+use App\Resources\RouteNames;
 use App\Resources\Views\SectionNames;
 use Carbon\Carbon;
 use Core\Shared\Helpers\DateTime\DateTimeFormat;
@@ -8,7 +9,7 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
 
 @extends('layouts.admin-layout')
 
-@section(SectionNames::TITLE, 'Просмотр лога ошибок')
+@section(SectionNames::TITLE, 'Просмотр лога')
 
 @section(SectionNames::CONTENT)
     <div class="container-fluid">
@@ -18,13 +19,10 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
                     <x-slot:header>
                         <x-admin.card-header>
                             <x-slot:title>
-                                <h3 class="card-title m-0">Просмотр лога: {{ $filename }}</h3>
+                                <h3 class="card-title m-0">{{ $title }}: {{ $file->name }}</h3>
                             </x-slot:title>
                             <x-slot:tools>
-                                <a href="{{ route('admin.error-logs.index') }}"
-                                   class="btn btn-default btn-sm text-nowrap">
-                                    <i class="fa fa-arrow-left"></i> Назад к списку
-                                </a>
+                                @include('pages.admin.system.error-logs-tools')
                             </x-slot:tools>
                         </x-admin.card-header>
                     </x-slot:header>
@@ -45,19 +43,19 @@ use Core\Shared\Helpers\DateTime\DateTimeFormat;
                                     <td class="text-nowrap">{{ Carbon::parse($entry->datetime)->format(DateTimeFormat::DATE_TIME_DEFAULT) }}</td>
                                     <td>
                                         <span class="fw-bold text-{{
-                                            match($entry->level_name) {
+                                            match($entry->level_name ?? '') {
                                                 'ERROR' => 'danger',
                                                 'WARNING' => 'warning',
                                                 'INFO' => 'info',
                                                 default => 'secondary'
                                             }
                                         }}">
-                                            {{ $entry->level_name }}
+                                            {{ $entry->level_name ?? '' }}
                                         </span>
                                     </td>
                                     <td>{{ $entry->message }}</td>
                                     <td>
-                                        <a href="{{ route('admin.error-logs.details', ['filename' => $filename, 'index' => $index]) }}"
+                                        <a href="{{ route(RouteNames::ADMIN_LOGS_DETAILS, ['type' => $file->type, 'filename' => $file->name, 'index' => $index]) }}"
                                            class="btn btn-info btn-sm text-nowrap">
                                             <i class="fa fa-info-circle"></i> Подробности
                                         </a>

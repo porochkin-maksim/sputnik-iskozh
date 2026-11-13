@@ -5,6 +5,7 @@ namespace App\Console;
 use App\Services\Queue\QueueEnum;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\File;
 
 class Kernel extends ConsoleKernel
 {
@@ -16,6 +17,18 @@ class Kernel extends ConsoleKernel
         $this->scheduleQueues($schedule);
         $this->scheduleLocksCleanup($schedule);
         $this->scheduleResetAutoIncrement($schedule);
+    }
+
+    /**
+     * Файл вывода задачи планировщика: отдельный на каждый день, в папке logs/schedule
+     */
+    private function scheduleLogPath(string $task): string
+    {
+        $directory = storage_path('logs/schedule');
+
+        File::ensureDirectoryExists($directory);
+
+        return sprintf('%s/%s-%s.log', $directory, $task, date('Y-m-d'));
     }
 
     protected function commands(): void
@@ -39,8 +52,9 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
         ;
 
-        $schedule->command('storage:logs:clear-unused-files')
-            ->dailyAt('03:00')
+        // Раз в неделю: файлы логов старше LOG_DAYS во всех папках storage/logs
+        $schedule->command('storage:logs:clear-unused-files --force')
+            ->weeklyOn(1, '03:00')
             ->name('storage.logs.clear-unused-files')
         ;
 
@@ -60,7 +74,7 @@ class Kernel extends ConsoleKernel
             ->hourly()
             ->name('locks.clear-expired')
             ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/locks-cleanup.log'))
+            ->appendOutputTo($this->scheduleLogPath('locks-cleanup'))
         ;
 
         // Дополнительно: раз в сутки в 03:30 чистим старые активные блокировки (старше 24 часов)
@@ -68,14 +82,14 @@ class Kernel extends ConsoleKernel
             ->dailyAt('03:30')
             ->name('locks.clear-stale')
             ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/locks-cleanup.log'))
+            ->appendOutputTo($this->scheduleLogPath('locks-cleanup'))
         ;
 
         $schedule->command('history:sync-primary-ids')
             ->mondays()
             ->name('history.sync-primary-ids')
             ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/history-sync.log'))
+            ->appendOutputTo($this->scheduleLogPath('history-sync'))
         ;
     }
 
@@ -88,7 +102,7 @@ class Kernel extends ConsoleKernel
             ->dailyAt('04:00')
             ->name('db.reset-auto-increment')
             ->withoutOverlapping()
-            ->appendOutputTo(storage_path('logs/auto-increment-reset.log'))
+            ->appendOutputTo($this->scheduleLogPath('auto-increment-reset'))
         ;
     }
 }

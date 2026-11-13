@@ -1,136 +1,66 @@
 <?php declare(strict_types=1);
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
-use Monolog\Handler\StreamHandler;
-use Monolog\Handler\SyslogUdpHandler;
-use Monolog\Processor\PsrLogMessageProcessor;
-use Monolog\Handler\RotatingFileHandler;
-use Monolog\Processor\IntrospectionProcessor;
-use Monolog\Processor\WebProcessor;
+
+/*
+|--------------------------------------------------------------------------
+| Логи разделены по типам: каждый канал пишет в свою папку storage/logs/<тип>/
+| отдельным файлом на день. Срок хранения един для всех — LOG_DAYS.
+|
+| Файлы, которые пишет не Monolog (вывод планировщика и воркеров),
+| удаляет команда storage:logs:clear-unused-files.
+|--------------------------------------------------------------------------
+*/
+
+$days = (int) env('LOG_DAYS', 7);
+
+$daily = static fn(string $type, array $extra = []): array => [
+    'driver'               => 'daily',
+    'path'                 => storage_path("logs/{$type}/{$type}.log"),
+    'level'                => env('LOG_LEVEL', 'debug'),
+    'days'                 => $days,
+    'replace_placeholders' => true,
+    ...$extra,
+];
 
 return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Default Log Channel
-    |--------------------------------------------------------------------------
-    |
-    | This option defines the default log channel that gets used when writing
-    | messages to the logs. The name specified in this option should match
-    | one of the channels defined in the "channels" configuration array.
-    |
-    */
-
     'default' => env('LOG_CHANNEL', 'stack'),
 
-    /*
-    |--------------------------------------------------------------------------
-    | Deprecations Log Channel
-    |--------------------------------------------------------------------------
-    |
-    | This option controls the log channel that should be used to log warnings
-    | regarding deprecated PHP and library features. This allows you to get
-    | your application ready for upcoming major versions of dependencies.
-    |
-    */
+    // Сколько дней хранить файлы логов
+    'days' => $days,
 
     'deprecations' => [
         'channel' => env('LOG_DEPRECATIONS_CHANNEL', 'null'),
         'trace'   => false,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Log Channels
-    |--------------------------------------------------------------------------
-    |
-    | Here you may configure the log channels for your application. Out of
-    | the box, Laravel uses the Monolog PHP logging library. This gives
-    | you a variety of powerful log handlers / formatters to utilize.
-    |
-    | Available Drivers: "single", "daily", "slack", "syslog",
-    |                    "errorlog", "monolog",
-    |                    "custom", "stack"
-    |
-    */
-
     'channels' => [
+        // Имя оставлено ради LOG_CHANNEL=stack в существующих .env
         'stack' => [
             'driver'            => 'stack',
-            'channels'          => ['single'],
+            'channels'          => ['app'],
             'ignore_exceptions' => false,
         ],
 
-        'single' => [
-            'driver'               => 'single',
-            'path'                 => storage_path('logs/laravel.log'),
-            'level'                => env('LOG_LEVEL', 'debug'),
-            'replace_placeholders' => true,
-        ],
+        // Общие записи приложения
+        'app' => $daily('app'),
+
+        // Необработанные исключения, одна JSON-строка на запись
+        'errors' => $daily('errors', [
+            'level'     => 'error',
+            'formatter' => JsonFormatter::class,
+        ]),
+
+        // Журнал джобов: старт, завершение, падение
+        'queue' => $daily('queue'),
+
+        // Запросы к внешним системам (1С OData, ВТБ)
+        'integrations' => $daily('integrations'),
 
         'translations' => [
             'driver'               => 'single',
             'path'                 => storage_path('logs/translations.log'),
-            'level'                => env('LOG_LEVEL', 'debug'),
-            'replace_placeholders' => true,
-        ],
-
-        'daily' => [
-            'driver'               => 'daily',
-            'path'                 => storage_path('logs/laravel.log'),
-            'level'                => env('LOG_LEVEL', 'debug'),
-            'days'                 => 7,
-            'replace_placeholders' => true,
-        ],
-
-        'queue' => [
-            'driver' => 'daily',
-            'path' => storage_path('logs/queues/queue.log'),
-            'level' => 'debug',
-            'days' => 14,
-        ],
-
-        'slack' => [
-            'driver'               => 'slack',
-            'url'                  => env('LOG_SLACK_WEBHOOK_URL'),
-            'username'             => 'Laravel Log',
-            'emoji'                => ':boom:',
-            'level'                => env('LOG_LEVEL', 'critical'),
-            'replace_placeholders' => true,
-        ],
-
-        'papertrail' => [
-            'driver'       => 'monolog',
-            'level'        => env('LOG_LEVEL', 'debug'),
-            'handler'      => env('LOG_PAPERTRAIL_HANDLER', SyslogUdpHandler::class),
-            'handler_with' => [
-                'host'             => env('PAPERTRAIL_URL'),
-                'port'             => env('PAPERTRAIL_PORT'),
-                'connectionString' => 'tls://' . env('PAPERTRAIL_URL') . ':' . env('PAPERTRAIL_PORT'),
-            ],
-            'processors'   => [PsrLogMessageProcessor::class],
-        ],
-
-        'stderr' => [
-            'driver'     => 'monolog',
-            'level'      => env('LOG_LEVEL', 'debug'),
-            'handler'    => StreamHandler::class,
-            'formatter'  => env('LOG_STDERR_FORMATTER'),
-            'with'       => [
-                'stream' => 'php://stderr',
-            ],
-            'processors' => [PsrLogMessageProcessor::class],
-        ],
-
-        'syslog' => [
-            'driver'               => 'syslog',
-            'level'                => env('LOG_LEVEL', 'debug'),
-            'facility'             => LOG_USER,
-            'replace_placeholders' => true,
-        ],
-
-        'errorlog' => [
-            'driver'               => 'errorlog',
             'level'                => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
         ],
@@ -141,29 +71,7 @@ return [
         ],
 
         'emergency' => [
-            'path' => storage_path('logs/laravel.log'),
-        ],
-
-        'errors' => [
-            'driver' => 'monolog',
-            'handler' => RotatingFileHandler::class,
-            'handler_with' => [
-                'filename' => storage_path('logs/errors/errors.log'),
-                'maxFiles' => 30,
-            ],
-            'formatter' => Monolog\Formatter\JsonFormatter::class,
-            'formatter_with' => [
-                'includeStacktraces' => true,
-                'jsonEncodeOptions' => JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
-            ],
-
-            // 'formatter' => JsonPrettyFormatter::class,
-            'processors' => [
-                WebProcessor::class,
-                IntrospectionProcessor::class,
-            ],
-            'level' => 'error',
+            'path' => storage_path('logs/app/emergency.log'),
         ],
     ],
-
 ];
