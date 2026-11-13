@@ -95,6 +95,7 @@ export function usePaymentsManage (props, emit) {
         formData.append('account_id', payment.value.accountId || '');
         formData.append('invoice_id', payment.value.invoiceId || '');
         formData.append('paidAt', payment.value.paid || '');
+        formData.append('verified', payment.value.isVerified ? '1' : '');
 
         files.value.forEach((file, index) => {
             formData.append(`file${index}`, file);

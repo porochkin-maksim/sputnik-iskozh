@@ -535,6 +535,18 @@ export function ApiAdminPaymentManageList(getParams = {}, postData = null) {
     return apiClient.get(makeQuery('/admin/invoices/payments/manage/json/list', getParams), prepareRequestData(postData));
 }
 
+export function ApiAdminPaymentManageOdataExport(getParams = {}, postData = null) {
+    // see admin.payment.manage.odata-export
+    // controller: App\Http\Controllers\Admin\Billing\PaymentManageController@odataExport
+    return apiClient.post(makeQuery('/admin/invoices/payments/json/odata-export', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminPaymentManageOdataExportPayment(paymentId, getParams = {}, postData = null) {
+    // see admin.payment.manage.odata-export-payment
+    // controller: App\Http\Controllers\Admin\Billing\PaymentManageController@odataExport
+    return apiClient.post(makeQuery('/admin/invoices/payments/json/odata-export/'+paymentId+'', getParams), prepareRequestData(postData));
+}
+
 export function ApiAdminPaymentManagePayAll(invoiceId, getParams = {}, postData = null) {
     // see admin.payment.manage.pay-all
     // controller: App\Http\Controllers\Admin\Billing\PaymentManageController@payAll
@@ -773,6 +785,18 @@ export function ApiAdminServiceList(getParams = {}, postData = null) {
     // see admin.service.list
     // controller: App\Http\Controllers\Admin\Billing\ServiceController@list
     return apiClient.get(makeQuery('/admin/services/json/list', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminServiceOdataReferences(getParams = {}, postData = null) {
+    // see admin.service.odata-references
+    // controller: App\Http\Controllers\Admin\Billing\ServiceController@odataReferences
+    return apiClient.get(makeQuery('/admin/services/json/odata-references', getParams), prepareRequestData(postData));
+}
+
+export function ApiAdminServiceOdataReferencesSync(getParams = {}, postData = null) {
+    // see admin.service.odata-references-sync
+    // controller: App\Http\Controllers\Admin\Billing\ServiceController@odataReferencesSync
+    return apiClient.post(makeQuery('/admin/services/json/odata-references/sync', getParams), prepareRequestData(postData));
 }
 
 export function ApiAdminServiceSave(getParams = {}, postData = null) {

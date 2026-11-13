@@ -19,6 +19,7 @@
                     <th class="text-center" v-if="accountId !== null">Использовано</th>
                     <th class="text-center" v-if="accountId !== null">Остаток</th>
                     <th class="text-center payments-files-column">Файлы</th>
+                    <th class="text-center">1С</th>
                     <th class="text-center">Оплачен</th>
                     <th class="text-center">Создан</th>
                     <th class="text-center table-thin-column">Действия</th>
@@ -58,6 +59,25 @@
                             />
                         </div>
                     </td>
+                    <td class="table-thin-column text-center">
+                        <span v-if="payment.odataExported" class="badge bg-success text-white" title="Выгружен в 1С">
+                            В 1С
+                        </span>
+                        <button
+                            v-else-if="payment.canExportToOData"
+                            class="btn btn-sm admin-action-btn"
+                            :class="payment.odataError ? 'btn-outline-danger' : 'btn-outline-info'"
+                            type="button"
+                            :disabled="odataExporting === payment.id"
+                            :title="payment.odataError || 'Выгрузить в 1С'"
+                            @click="odataExport(payment.id)"
+                        >
+                            <i v-if="odataExporting === payment.id" class="fa fa-spinner fa-spin"></i>
+                            <i v-else :class="payment.odataError ? 'fa fa-exclamation-triangle' : 'fa fa-upload'"></i>
+                        </button>
+                        <span v-else class="text-muted">&mdash;</span>
+                    </td>
+                    <td class="table-thin-column text-center"><i class="fa fa-check text-success" v-if="payment.isVerified"></i></td>
                     <td class="table-thin-column text-center">{{ payment.paid }}</td>
                     <td class="table-thin-column text-center">{{ payment.created }}</td>
                     <td class="table-thin-column text-center">
@@ -113,6 +133,7 @@ import FileItem             from '@common/files/FileItem.vue';
 import LoadingSpinner       from '@common/LoadingSpinner.vue';
 import {
     ApiAdminPaymentManageList,
+    ApiAdminPaymentManageOdataExportPayment,
 }                           from '@api';
 
 const props = defineProps({
@@ -157,6 +178,22 @@ const canViewAccounts = computed(() => has('accounts', 'view'));
 const payments    = ref([]);
 const isLoading   = ref(false);
 const dropLoading = ref(null);
+const odataExporting = ref(null);
+
+const odataExport = async (id) => {
+    odataExporting.value = id;
+    try {
+        const response = await ApiAdminPaymentManageOdataExportPayment(id);
+        showInfo(response.data?.message || 'Выгружен в 1С');
+        loadList();
+    }
+    catch (error) {
+        parseResponseErrors(error);
+    }
+    finally {
+        odataExporting.value = null;
+    }
+};
 
 const loadList = async () => {
     isLoading.value = true;

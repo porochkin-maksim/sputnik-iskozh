@@ -147,6 +147,13 @@ Route::group(['prefix' => 'invoices'], static function () {
                 ->name(RouteNames::ADMIN_NEW_PAYMENT_VIEW)
                 ->whereNumber('paymentId')
             ;
+            Route::post('/odata-export', [Controllers\Admin\Billing\PaymentManageController::class, 'odataExport'])
+                ->name(RouteNames::ADMIN_PAYMENT_MANAGE_ODATA_EXPORT)
+            ;
+            Route::post('/odata-export/{paymentId}', [Controllers\Admin\Billing\PaymentManageController::class, 'odataExport'])
+                ->name(RouteNames::ADMIN_PAYMENT_MANAGE_ODATA_EXPORT_PAYMENT)
+                ->whereNumber('paymentId')
+            ;
         });
     });
 

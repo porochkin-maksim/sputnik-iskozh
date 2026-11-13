@@ -2,10 +2,13 @@
 
 namespace Core\App\Billing\Payment;
 
+use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimService;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Payment\PaymentService;
+use Core\Domains\Billing\Payment\PaymentSourceTypeEnum;
+use Core\Domains\Billing\Service\ServiceTypeEnum;
 use Core\Domains\Billing\Transaction\TransactionCollection;
 use Core\Domains\Billing\Transaction\TransactionFactory;
 use Core\Domains\Billing\Transaction\TransactionService;
@@ -37,6 +40,10 @@ readonly class PayCommand
             throw new ValidationException([], 'Услуга не найдена');
         }
 
+        if ($claim->isLocked()) {
+            throw new ValidationException([], 'Период закрыт, редактирование невозможно');
+        }
+
         $maxPay = max(0.0, ($claim->getCost() ?? 0.0) - ($claim->getPaid() ?? 0.0));
         if ($cost > $maxPay) {
             throw new ValidationException([], 'Сумма оплаты превышает остаток по услуге');
@@ -57,7 +64,7 @@ readonly class PayCommand
             throw new ValidationException([], 'Недостаточно свободных средств на счету');
         }
 
-        $consumed = $this->consumeUnallocated($unallocated, $claimId, $cost);
+        $consumed = $this->consumeUnallocated($unallocated, $claimId, $cost, $this->resolveTypeFromClaim($claim));
         if ($consumed > 0) {
             $claim->setPaid(($claim->getPaid() ?? 0.0) + $consumed);
             $this->claimService->save($claim);
@@ -79,6 +86,11 @@ readonly class PayCommand
         if ($invoice->getType() === InvoiceTypeEnum::OUTCOME) {
             return;
         }
+
+        if ($invoice->isLocked()) {
+            return;
+        }
+
         $paymentIds = $this->paymentService->getVerifiedByAccount($invoice->getAccountId())->getIds();
         if ($paymentIds === []) {
             return;
@@ -90,8 +102,7 @@ readonly class PayCommand
         }
 
         $claims = $this->claimService->getByInvoiceIdSorted($invoiceId)
-            ->sortByServiceTypes()
-        ;
+            ->sortByServiceTypes();
 
         foreach ($claims as $claim) {
             $remaining = ($claim->getCost() ?? 0.0) - ($claim->getPaid() ?? 0.0);
@@ -99,7 +110,7 @@ readonly class PayCommand
                 continue;
             }
 
-            $consumed = $this->consumeUnallocated($unallocated, $claim->getId(), $remaining);
+            $consumed = $this->consumeUnallocated($unallocated, $claim->getId(), $remaining, $this->resolveTypeFromClaim($claim));
             if ($consumed > 0) {
                 $claim->setPaid(($claim->getPaid() ?? 0.0) + $consumed);
                 $this->claimService->save($claim);
@@ -114,16 +125,18 @@ readonly class PayCommand
     }
 
     private function consumeUnallocated(
-        TransactionCollection $unallocated,
-        int                   $claimId,
-        float                 $needed,
-    ): float {
+        TransactionCollection  $unallocated,
+        int                    $claimId,
+        float                  $needed,
+        ?PaymentSourceTypeEnum $type = null,
+    ): float
+    {
         $consumed = 0.0;
         foreach ($unallocated as $tx) {
             if ($needed <= 0) {
                 break;
             }
-            if ($tx->getClaimId() !== null || (float) $tx->getCost() <= 0) {
+            if ($tx->isLocked() || $tx->getClaimId() !== null || (float) $tx->getCost() <= 0) {
                 continue;
             }
 
@@ -132,6 +145,7 @@ readonly class PayCommand
 
             if ($toPay >= $txCost) {
                 $tx->setClaimId($claimId);
+                $tx->setType($type);
                 $this->transactionService->save($tx);
             }
             else {
@@ -141,7 +155,8 @@ readonly class PayCommand
                 $newTx = $this->transactionFactory->makeDefault()
                     ->setPaymentId($tx->getPaymentId())
                     ->setClaimId($claimId)
-                    ->setCost($toPay);
+                    ->setCost($toPay)
+                    ->setType($type);
                 $this->transactionService->save($newTx);
             }
 
@@ -150,6 +165,17 @@ readonly class PayCommand
         }
 
         return $consumed;
+    }
+
+    private function resolveTypeFromClaim(ClaimEntity $claim): PaymentSourceTypeEnum
+    {
+        $serviceType = $claim->getService()?->getType();
+
+        return match ($serviceType) {
+            ServiceTypeEnum::MEMBERSHIP_FEE => PaymentSourceTypeEnum::MEMBERSHIP,
+            ServiceTypeEnum::ELECTRIC_TARIFF => PaymentSourceTypeEnum::ELECTRIC,
+            default => PaymentSourceTypeEnum::TARGET,
+        };
     }
 
     private function recalcInvoicePaid(int $invoiceId): void

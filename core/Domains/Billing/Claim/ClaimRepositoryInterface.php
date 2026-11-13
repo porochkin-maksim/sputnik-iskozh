@@ -15,4 +15,6 @@ interface ClaimRepositoryInterface
     public function getByIds(array $ids): ClaimSearchResponse;
 
     public function deleteById(?int $id): bool;
+
+    public function lockByPeriodId(int $periodId): void;
 }

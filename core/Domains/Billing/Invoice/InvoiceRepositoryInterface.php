@@ -17,4 +17,6 @@ interface InvoiceRepositoryInterface
     public function deleteById(?int $id): bool;
 
     public function getAccountIdsWithoutRegularInvoice(int $periodId): array;
+
+    public function lockByPeriodId(int $periodId): void;
 }

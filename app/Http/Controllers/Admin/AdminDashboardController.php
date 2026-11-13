@@ -12,6 +12,7 @@ use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Payment\PaymentSearcher;
+use Core\Domains\Billing\Payment\PaymentOdataDocumentRepositoryInterface;
 use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\Billing\Period\PeriodSearcher;
 use Core\Domains\Billing\Period\PeriodService;
@@ -40,6 +41,7 @@ class AdminDashboardController extends Controller
         private readonly RoleService           $roleService,
         private readonly InvoiceService        $invoiceService,
         private readonly PaymentService        $paymentService,
+        private readonly PaymentOdataDocumentRepositoryInterface $odataDocumentRepository,
         private readonly PeriodService         $periodService,
         private readonly ServiceCatalogService $serviceCatalogService,
         private readonly CounterService        $counterService,
@@ -145,7 +147,8 @@ class AdminDashboardController extends Controller
                 : 0;
 
             $details['payments'] = [
-                'period' => $periodPayments,
+                'period'     => $periodPayments,
+                'odataErrors' => $this->odataDocumentRepository->getErrorCount(),
             ];
         }
 

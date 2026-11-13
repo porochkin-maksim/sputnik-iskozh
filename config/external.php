@@ -10,6 +10,13 @@ return [
                 'token'          => env('API_VTB_TOKEN'),
                 'webhook_secret' => env('API_VTB_WEBHOOK_SECRET'),
             ],
+            'ODATA' => [
+                'address'  => env('ODATA_ADDRESS'),
+                'username' => env('ODATA_USER'),
+                'password' => env('ODATA_PASSWORD'),
+                // GUID организации/счёта/контрагента и дефолты «Прочих поступлений»
+                // хранятся в storage/app/odata-config.json (ODataConfigService).
+            ],
         ],
     ],
 ];

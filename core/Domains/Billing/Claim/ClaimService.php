@@ -42,6 +42,11 @@ readonly class ClaimService
         return $result;
     }
 
+    public function lockByPeriodId(int $periodId): void
+    {
+        $this->claimRepository->lockByPeriodId($periodId);
+    }
+
     public function saveCollection(ClaimCollection $claims): ClaimCollection
     {
         $result = new ClaimCollection();

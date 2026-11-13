@@ -5,6 +5,7 @@ namespace Core\Domains\Billing\Transaction;
 use Carbon\Carbon;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Payment\PaymentEntity;
+use Core\Domains\Billing\Payment\PaymentSourceTypeEnum;
 use Core\Shared\Helpers\DateTime\DateTimeHelper;
 
 class TransactionEntity
@@ -13,7 +14,9 @@ class TransactionEntity
     private ?int           $paymentId = null;
     private ?int           $claimId   = null;
     private ?float         $cost      = null;
+    private ?int           $type      = null;
     private ?Carbon        $createdAt = null;
+    private ?bool          $isLocked  = false;
     private ?PaymentEntity $payment   = null;
     private ?ClaimEntity   $claim     = null;
 
@@ -65,6 +68,18 @@ class TransactionEntity
         return $this;
     }
 
+    public function getType(): ?PaymentSourceTypeEnum
+    {
+        return PaymentSourceTypeEnum::tryFrom($this->type);
+    }
+
+    public function setType(?PaymentSourceTypeEnum $type): static
+    {
+        $this->type = $type?->value;
+
+        return $this;
+    }
+
     public function getCreatedAt(): ?Carbon
     {
         return $this->createdAt;
@@ -75,6 +90,23 @@ class TransactionEntity
         $this->createdAt = DateTimeHelper::toCarbonOrNull($createdAt);
 
         return $this;
+    }
+
+    public function getIsLocked(): ?bool
+    {
+        return $this->isLocked;
+    }
+
+    public function setIsLocked(?bool $isLocked): static
+    {
+        $this->isLocked = $isLocked;
+
+        return $this;
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->isLocked ?? false;
     }
 
     public function getPayment(): ?PaymentEntity

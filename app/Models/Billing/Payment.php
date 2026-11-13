@@ -43,6 +43,7 @@ class Payment extends AbstractModel
     public const string NAME       = 'name';
     public const string DATA       = 'data';
     public const string PAID_AT    = 'paid_at';
+    public const string IS_LOCKED  = 'is_locked';
 
     public const string CREATED_AT = 'created_at';
 
@@ -56,6 +57,7 @@ class Payment extends AbstractModel
         self::VERIFIED  => self::CAST_BOOLEAN,
         self::DATA      => self::CAST_JSON,
         self::PAID_AT   => self::CAST_DATE,
+        self::IS_LOCKED => self::CAST_BOOLEAN,
     ];
 
     public const string TITLE_INVOICE_ID = 'Счёт';

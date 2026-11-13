@@ -11,6 +11,7 @@ use App\Repositories\Billing\AcquiringEloquentRepository;
 use App\Repositories\Billing\ClaimEloquentRepository;
 use App\Repositories\Billing\ClaimToObjectEloquentRepository;
 use App\Repositories\Billing\InvoiceEloquentRepository;
+use App\Repositories\Billing\OdataDocumentEloquentRepository;
 use App\Repositories\Billing\PaymentEloquentRepository;
 use App\Repositories\Billing\PeriodEloquentRepository;
 use App\Repositories\Billing\ServiceEloquentRepository;
@@ -42,6 +43,7 @@ use Core\Domains\Billing\Acquiring\Contracts\AcquiringRepositoryInterface;
 use Core\Domains\Billing\Claim\ClaimRepositoryInterface;
 use Core\Domains\Billing\ClaimToObject\ClaimToObjectRepositoryInterface;
 use Core\Domains\Billing\Invoice\InvoiceRepositoryInterface;
+use Core\Domains\Billing\Payment\PaymentOdataDocumentRepositoryInterface;
 use Core\Domains\Billing\Payment\PaymentRepositoryInterface;
 use Core\Domains\Billing\Period\PeriodRepositoryInterface;
 use Core\Domains\Billing\Service\ServiceRepositoryInterface;
@@ -64,7 +66,10 @@ use Core\Domains\User\UserRepositoryInterface;
 use Illuminate\Contracts\Events\Dispatcher as LaravelDispatcher;
 use Illuminate\Support\ServiceProvider;
 use App\Services\Db\DbService;
+use App\Services\OData\ODataApi;
+use App\Services\OData\ODataConfig;
 use App\Services\VTB\ApiConfig;
+use Core\Contracts\ODataGatewayInterface;
 
 class BindingProvider extends ServiceProvider
 {
@@ -90,6 +95,18 @@ class BindingProvider extends ServiceProvider
         });
         $this->app->bind(FileStorageInterface::class, FileStorage::class);
 
+        $this->app->bind(ODataConfig::class, static function (): ODataConfig {
+            $config = config('external.api.providers.ODATA');
+
+            return new ODataConfig(
+                url     : $config['address'] ?? null,
+                userName: $config['username'] ?? null,
+                password: $config['password'] ?? null,
+            );
+        });
+
+        $this->app->bind(ODataGatewayInterface::class, ODataApi::class);
+
         $this->app->bind(FileRepositoryInterface::class, FileEloquentRepository::class);
         $this->app->bind(FolderRepositoryInterface::class, FolderEloquentRepository::class);
         $this->app->bind(HistoryChangesRepositoryInterface::class, HistoryChangesEloquentRepository::class);
@@ -110,6 +127,7 @@ class BindingProvider extends ServiceProvider
         $this->app->bind(CounterHistoryRepositoryInterface::class, CounterHistoryEloquentRepository::class);
         $this->app->bind(OptionRepositoryInterface::class, OptionEloquentRepository::class);
         $this->app->bind(PaymentRepositoryInterface::class, PaymentEloquentRepository::class);
+        $this->app->bind(PaymentOdataDocumentRepositoryInterface::class, OdataDocumentEloquentRepository::class);
         $this->app->bind(ExDataRepositoryInterface::class, ExDataRepository::class);
         $this->app->bind(TokenRepositoryInterface::class, TokenEloquentRepository::class);
         $this->app->bind(UidRepositoryInterface::class, UidEloquentRepository::class);

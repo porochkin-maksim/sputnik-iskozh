@@ -737,6 +737,22 @@
         "uri": "\/admin\/invoices\/payments\/manage\/json\/list",
         "args": []
     },
+    "adminPaymentManageOdataExport": {
+        "name": "admin.payment.manage.odata-export",
+        "displayName": "",
+        "method": "post",
+        "uri": "\/admin\/invoices\/payments\/json\/odata-export",
+        "args": []
+    },
+    "adminPaymentManageOdataExportPayment": {
+        "name": "admin.payment.manage.odata-export-payment",
+        "displayName": "",
+        "method": "post",
+        "uri": "\/admin\/invoices\/payments\/json\/odata-export\/{paymentId}",
+        "args": {
+            "paymentId": "{paymentId}"
+        }
+    },
     "adminPaymentManagePayAll": {
         "name": "admin.payment.manage.pay-all",
         "displayName": "",
@@ -1042,6 +1058,20 @@
         "displayName": "",
         "method": "get",
         "uri": "\/admin\/services\/json\/list",
+        "args": []
+    },
+    "adminServiceOdataReferences": {
+        "name": "admin.service.odata-references",
+        "displayName": "",
+        "method": "get",
+        "uri": "\/admin\/services\/json\/odata-references",
+        "args": []
+    },
+    "adminServiceOdataReferencesSync": {
+        "name": "admin.service.odata-references-sync",
+        "displayName": "",
+        "method": "post",
+        "uri": "\/admin\/services\/json\/odata-references\/sync",
         "args": []
     },
     "adminServiceSave": {

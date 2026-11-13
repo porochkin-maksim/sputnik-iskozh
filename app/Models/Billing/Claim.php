@@ -41,6 +41,7 @@ class Claim extends AbstractModel
     public const string COST               = 'cost';
     public const string PAID               = 'paid';
     public const string QUANTITY           = 'quantity';
+    public const string IS_LOCKED          = 'is_locked';
 
     public const string RELATION_INVOICE          = 'invoice';
     public const string RELATION_SERVICE          = 'service';
@@ -53,8 +54,9 @@ class Claim extends AbstractModel
         self::COST                => self::CAST_FLOAT,
         self::PAID                => self::CAST_FLOAT,
         self::QUANTITY            => self::CAST_FLOAT,
-        self::ORIGINAL_SERVICE_ID => 'integer',
-        self::ORIGINAL_CLAIM_ID   => 'integer',
+        self::ORIGINAL_SERVICE_ID => self::CAST_INTEGER,
+        self::ORIGINAL_CLAIM_ID   => self::CAST_INTEGER,
+        self::IS_LOCKED           => self::CAST_BOOLEAN,
     ];
 
     public const string TITLE_NAME                 = 'Название';

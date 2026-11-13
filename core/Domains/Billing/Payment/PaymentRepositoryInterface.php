@@ -15,4 +15,6 @@ interface PaymentRepositoryInterface
     public function getByIds(array $ids): PaymentSearchResponse;
 
     public function deleteById(?int $id): bool;
+
+    public function lockByPeriodId(int $periodId): void;
 }

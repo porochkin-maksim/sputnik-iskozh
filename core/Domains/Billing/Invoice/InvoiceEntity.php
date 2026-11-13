@@ -29,6 +29,7 @@ class InvoiceEntity
     private ?AccountEntity     $account   = null;
     private ?PeriodEntity      $period    = null;
     private ?ServiceEntity     $service   = null;
+    private ?bool              $isLocked  = false;
 
     public function getId(): ?int
     {
@@ -227,6 +228,18 @@ class InvoiceEntity
         return $this;
     }
 
+    public function getIsLocked(): ?bool
+    {
+        return $this->isLocked;
+    }
+
+    public function setIsLocked(?bool $isLocked): static
+    {
+        $this->isLocked = $isLocked;
+
+        return $this;
+    }
+
     public function isPaid(): bool
     {
         return $this->getCost() - $this->getRounding() === $this->getPaid();
@@ -234,6 +247,6 @@ class InvoiceEntity
 
     public function isLocked(): bool
     {
-        return $this->period?->isClosed() ?? false;
+        return ($this->isLocked ?? false) || ($this->period?->isClosed() ?? false);
     }
 }

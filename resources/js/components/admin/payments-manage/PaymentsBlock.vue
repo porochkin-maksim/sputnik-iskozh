@@ -25,6 +25,17 @@
                     </button>
                 </div>
                 <button
+                    v-if="canEdit"
+                    class="btn btn-sm btn-outline-info"
+                    :disabled="odataExporting"
+                    @click="odataExport"
+                    title="Выгрузить в 1С"
+                >
+                    <i v-if="odataExporting" class="fa fa-spinner fa-spin"></i>
+                    <i v-else class="fa fa-upload"></i>
+                    Выгрузить в 1С
+                </button>
+                <button
                     class="btn btn-success"
                     v-if="canEdit"
                     :disabled="loading"
@@ -101,6 +112,15 @@
                                 @update:modelValue="clearError('paid')"
                             />
                         </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <custom-checkbox
+                            v-model="payment.isVerified"
+                            name="verified"
+                            :disabled="!canEdit || !payment.actions.edit || loading || payment.isVerified"
+                            label="Подтверждён"
+                        />
                     </div>
 
                     <div class="mb-3">
@@ -239,6 +259,7 @@ import ViewDialog                              from '@common/ViewDialog.vue';
 import FileItem                                from '@common/files/FileItem.vue';
 import CustomInput                             from '@common/form/CustomInput.vue';
 import CustomCalendar                          from '@common/form/CustomCalendar.vue';
+import CustomCheckbox                          from '@common/form/CustomCheckbox.vue';
 import CustomTextarea                          from '@common/form/CustomTextarea.vue';
 import SearchSelect                            from '@common/form/SearchSelect.vue';
 import PaymentsManageList                      from './PaymentsManageList.vue';
@@ -246,9 +267,9 @@ import { usePermissions }                      from '@composables/usePermissions
 import { usePaymentsManage }                   from './usePaymentsManage.js';
 import { useResponseError }                    from '@composables/useResponseError';
 import { routeUri }                            from '@utils/routeUri.js';
-import { ApiAdminPaymentManageAccountBalance } from '@api';
+import { ApiAdminPaymentManageAccountBalance, ApiAdminPaymentManageOdataExport } from '@api';
 
-const { parseResponseErrors, showInfo, showDanger } = useResponseError();
+const { parseResponseErrors, showInfo, showDanger, showSuccess } = useResponseError();
 
 const props = defineProps({
     invoice   : {
@@ -317,6 +338,7 @@ const groupedTransactions = computed(() => {
 });
 
 const exportDate = ref('');
+const odataExporting = ref(false);
 
 const downloadExport = () => {
     if (!exportDate.value) {
@@ -324,6 +346,20 @@ const downloadExport = () => {
     }
     const url = routeUri('adminPaymentExport', {}, { date: exportDate.value });
     window.open(url, '_blank');
+};
+
+const odataExport = async () => {
+    odataExporting.value = true;
+    try {
+        const response = await ApiAdminPaymentManageOdataExport();
+        showSuccess(response.data?.message || 'Документы отправлены в 1С');
+    }
+    catch (error) {
+        parseResponseErrors(error);
+    }
+    finally {
+        odataExporting.value = false;
+    }
 };
 
 const accountBalance = ref(null);

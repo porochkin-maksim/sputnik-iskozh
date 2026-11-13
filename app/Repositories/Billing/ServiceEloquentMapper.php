@@ -29,6 +29,10 @@ readonly class ServiceEloquentMapper implements RepositoryDataMapperInterface
             Service::PERIOD_TO => $entity->getPeriodTo(),
             Service::NAME => $entity->getName(),
             Service::COST => $entity->getCost(),
+            Service::ODATA_OPERATION => $entity->getOdataOperation(),
+            Service::ODATA_BASIS_KEY => $entity->getOdataBasisKey(),
+            Service::ODATA_CONTRACT_KEY => $entity->getOdataContractKey(),
+            Service::ODATA_ARTICLE_KEY => $entity->getOdataArticleKey(),
         ]);
     }
 
@@ -42,6 +46,10 @@ readonly class ServiceEloquentMapper implements RepositoryDataMapperInterface
             ->setPeriodTo($data->{Service::PERIOD_TO})
             ->setName($data->{Service::NAME})
             ->setCost($data->{Service::COST})
+            ->setOdataOperation($data->{Service::ODATA_OPERATION})
+            ->setOdataBasisKey($data->{Service::ODATA_BASIS_KEY})
+            ->setOdataContractKey($data->{Service::ODATA_CONTRACT_KEY})
+            ->setOdataArticleKey($data->{Service::ODATA_ARTICLE_KEY})
             ->setCreatedAt($data->{Service::CREATED_AT})
             ->setUpdatedAt($data->{Service::UPDATED_AT});
 

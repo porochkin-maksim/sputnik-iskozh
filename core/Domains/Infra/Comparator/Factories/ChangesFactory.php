@@ -26,7 +26,7 @@ class ChangesFactory
     public function make(array $fieldMap, DifferenceCollection $differenceCollection): ChangesCollection
     {
         $changes         = new ChangesCollection();
-        $differenceArray = $differenceCollection->getIterator();
+        $differenceArray = (array) $differenceCollection->getIterator();
         $differences     = array_shift($differenceArray);
 
         if ( ! $differences) {
@@ -51,7 +51,7 @@ class ChangesFactory
         AbstractComparatorDTO $current,
     ): DifferenceCollection
     {
-        $differenceArray = $differenceCollection->getIterator();
+        $differenceArray = (array) $differenceCollection->getIterator();
         $differences     = array_shift($differenceArray);
 
         if ( ! $differences) {

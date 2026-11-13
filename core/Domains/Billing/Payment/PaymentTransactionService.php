@@ -52,11 +52,19 @@ readonly class PaymentTransactionService
     /**
      * @throws ValidationException
      */
-    public function delete(int $paymentId): bool
+    public function assertCanDelete(int $paymentId): void
     {
         if ($this->hasAllocatedTransactions($paymentId)) {
             throw new ValidationException([], 'Нельзя удалить платёж - по нему есть распределение по услугам');
         }
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public function delete(int $paymentId): bool
+    {
+        $this->assertCanDelete($paymentId);
 
         $invoiceId = $this->paymentService->getById($paymentId)?->getInvoiceId();
 

@@ -6,6 +6,7 @@ use Core\Domains\Option\Enums\OptionEnum;
 use Core\Domains\Option\Models\DataDTO\ChairmanInfo;
 use Core\Domains\Option\Models\DataDTO\CounterReadingDay;
 use Core\Domains\Option\Models\DataDTO\DataDTOInterface;
+use Core\Domains\Option\Models\DataDTO\OdataExportFrom;
 use Core\Domains\Option\Models\DataDTO\SntAccounting;
 use ReflectionClass;
 use ReflectionNamedType;
@@ -80,6 +81,7 @@ class OptionFactory
             OptionEnum::SNT_ACCOUNTING => new SntAccounting(),
             OptionEnum::COUNTER_READING_DAY => new CounterReadingDay(),
             OptionEnum::CHAIRMAN_INFO => new ChairmanInfo(),
+            OptionEnum::ODATA_EXPORT_FROM => new OdataExportFrom(),
             default => null,
         };
     }

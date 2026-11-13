@@ -31,6 +31,7 @@ readonly class LinkPaymentCommand
         ?float  $cost,
         ?string $comment,
         ?int    $accountId,
+        ?bool   $verified = null,
     ): ?PaymentEntity
     {
         $this->validator->validate($cost, $accountId);
@@ -42,8 +43,13 @@ readonly class LinkPaymentCommand
             return null;
         }
 
+        // После подтверждения статус не меняем
+        if ($verified === null || $payment->isVerified()) {
+            $verified = $payment->isVerified();
+        }
+
         $payment
-            ->setVerified(true)
+            ->setVerified($verified)
             ->setModerated(true)
             ->setName($name)
             ->setCost($cost)

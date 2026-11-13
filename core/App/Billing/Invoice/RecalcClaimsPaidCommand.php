@@ -11,7 +11,9 @@ use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Payment\PaymentService;
+use Core\Domains\Billing\Payment\PaymentSourceTypeEnum;
 use Core\Domains\Billing\Period\PeriodService;
+use Core\Domains\Billing\Service\ServiceTypeEnum;
 use Core\Domains\Billing\Transaction\TransactionCollection;
 use Core\Domains\Billing\Transaction\TransactionEntity;
 use Core\Domains\Billing\Transaction\TransactionFactory;
@@ -163,8 +165,15 @@ readonly class RecalcClaimsPaidCommand
                         $txCost = (float) $tx->getCost();
                         $toPay  = min($remaining, $txCost);
 
+                        $claimType = match ($claim->getService()?->getType()) {
+                            ServiceTypeEnum::MEMBERSHIP_FEE => PaymentSourceTypeEnum::MEMBERSHIP,
+                            ServiceTypeEnum::ELECTRIC_TARIFF => PaymentSourceTypeEnum::ELECTRIC,
+                            default => PaymentSourceTypeEnum::TARGET,
+                        };
+
                         if ($toPay >= $txCost) {
                             $tx->setClaimId($claim->getId());
+                            $tx->setType($claimType);
                             $this->transactionService->save($tx);
                         }
                         else {
@@ -175,7 +184,7 @@ readonly class RecalcClaimsPaidCommand
                                 ->setPaymentId($tx->getPaymentId())
                                 ->setClaimId($claim->getId())
                                 ->setCost($toPay)
-                            ;
+                                ->setType($claimType);
                             $this->transactionService->save($newTx);
                         }
 

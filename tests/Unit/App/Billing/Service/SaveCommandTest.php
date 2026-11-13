@@ -42,7 +42,7 @@ class SaveCommandTest extends TestCase
 
         $this->validator->expects($this->once())
             ->method('validate')
-            ->with($periodId, $type, $name, $cost)
+            ->with($periodId, $type, $name, $cost, null, null, null, null, null, null)
         ;
 
         $this->serviceFactory->expects($this->once())
@@ -74,7 +74,7 @@ class SaveCommandTest extends TestCase
 
         $this->validator->expects($this->once())
             ->method('validate')
-            ->with($periodId, $type, $name, $cost)
+            ->with($periodId, $type, $name, $cost, null, null, null, null, null, null)
         ;
 
         $this->serviceService->expects($this->once())

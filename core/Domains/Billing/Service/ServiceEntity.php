@@ -19,6 +19,10 @@ class ServiceEntity
     private ?Carbon          $periodFrom = null;
     private ?Carbon          $periodTo   = null;
     private ?PeriodEntity    $period     = null;
+    private ?string          $odataOperation   = null;
+    private ?string          $odataBasisKey    = null;
+    private ?string          $odataContractKey = null;
+    private ?string          $odataArticleKey  = null;
 
     public function getId(): ?int
     {
@@ -115,4 +119,53 @@ class ServiceEntity
 
         return $this;
     }
+
+    public function getOdataOperation(): ?string
+    {
+        return $this->odataOperation;
+    }
+
+    public function setOdataOperation(?string $odataOperation): static
+    {
+        $this->odataOperation = $odataOperation ?: null;
+
+        return $this;
+    }
+
+    public function getOdataBasisKey(): ?string
+    {
+        return $this->odataBasisKey;
+    }
+
+    public function setOdataBasisKey(?string $odataBasisKey): static
+    {
+        $this->odataBasisKey = $odataBasisKey ?: null;
+
+        return $this;
+    }
+
+    public function getOdataContractKey(): ?string
+    {
+        return $this->odataContractKey;
+    }
+
+    public function setOdataContractKey(?string $odataContractKey): static
+    {
+        $this->odataContractKey = $odataContractKey ?: null;
+
+        return $this;
+    }
+
+    public function getOdataArticleKey(): ?string
+    {
+        return $this->odataArticleKey;
+    }
+
+    public function setOdataArticleKey(?string $odataArticleKey): static
+    {
+        $this->odataArticleKey = $odataArticleKey ?: null;
+
+        return $this;
+    }
+
 }

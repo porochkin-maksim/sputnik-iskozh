@@ -79,6 +79,11 @@
                     />
                 </div>
 
+                <!-- Выгрузка в 1С -->
+                <div class="mt-3">
+                    <service-odata-settings v-model:odata="odataSettings" />
+                </div>
+
             </div>
         </template>
         <template #footer>
@@ -109,6 +114,7 @@ import CustomCalendar          from '@common/form/CustomCalendar.vue';
 import CustomCheckbox          from '@common/form/CustomCheckbox.vue';
 import { ApiAdminServiceSave } from '@api';
 import CustomSelect            from '@common/form/CustomSelect.vue';
+import ServiceOdataSettings    from './ServiceOdataSettings.vue';
 
 const props = defineProps({
     modelValue: {
@@ -144,6 +150,13 @@ const actions    = ref(null);
 const loading    = ref(false);
 const hideDialog = ref(false);
 
+const odataSettings = ref({
+    operation  : null,
+    basisKey   : null,
+    contractKey: null,
+    articleKey : null,
+});
+
 // Двусторонняя привязка show
 const showDialog = computed({
     get: () => props.show,
@@ -168,6 +181,12 @@ const resetForm = () => {
     periodTo.value   = null;
     cost.value       = null;
     actions.value    = null;
+    odataSettings.value = {
+        operation  : null,
+        basisKey   : null,
+        contractKey: null,
+        articleKey : null,
+    };
 };
 
 // Закрытие диалога
@@ -196,6 +215,12 @@ watch(
             periodTo.value   = newValue.periodTo || null;
             cost.value       = newValue.cost;
             actions.value    = newValue.actions;
+            odataSettings.value = {
+                operation  : newValue.odataOperation || null,
+                basisKey   : newValue.odataBasisKey || null,
+                contractKey: newValue.odataContractKey || null,
+                articleKey : newValue.odataArticleKey || null,
+            };
         }
         else {
             resetForm();
@@ -215,6 +240,10 @@ const saveAction = async () => {
         period_from: periodFrom.value,
         period_to  : periodTo.value,
         cost       : parseFloat(cost.value).toFixed(2),
+        odata_operation   : odataSettings.value.operation || null,
+        odata_basis_key   : odataSettings.value.basisKey || null,
+        odata_contract_key: odataSettings.value.contractKey || null,
+        odata_article_key : odataSettings.value.articleKey || null,
     };
 
     try {

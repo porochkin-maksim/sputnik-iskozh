@@ -4,6 +4,7 @@ namespace App\Repositories\Billing;
 
 use App\Models\Billing\Transaction;
 use Core\Contracts\RepositoryDataMapperInterface;
+use Core\Domains\Billing\Payment\PaymentSourceTypeEnum;
 use Core\Domains\Billing\Transaction\TransactionCollection;
 use Core\Domains\Billing\Transaction\TransactionFactory;
 use Core\Shared\Collections\Collection;
@@ -25,6 +26,7 @@ readonly class TransactionEloquentMapper implements RepositoryDataMapperInterfac
             Transaction::PAYMENT_ID => $entity->getPaymentId(),
             Transaction::CLAIM_ID   => $entity->getClaimId(),
             Transaction::COST       => $entity->getCost(),
+            Transaction::TYPE       => $entity->getType()?->value,
         ]);
     }
 
@@ -37,7 +39,12 @@ readonly class TransactionEloquentMapper implements RepositoryDataMapperInterfac
             ->setClaimId($data->{Transaction::CLAIM_ID})
             ->setCost($data->{Transaction::COST})
             ->setCreatedAt($data->{Transaction::CREATED_AT})
+            ->setIsLocked($data->{Transaction::IS_LOCKED})
         ;
+
+        if ($data->{Transaction::TYPE} !== null) {
+            $result->setType(PaymentSourceTypeEnum::tryFrom($data->{Transaction::TYPE}));
+        }
 
         if (isset($data->getRelations()[Transaction::PAYMENT])) {
             $result->setPayment(

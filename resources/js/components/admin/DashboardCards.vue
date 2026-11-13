@@ -128,6 +128,7 @@ const cardConfig = [
             const parts = [];
             if (d.period) parts.push(d.period + ' в текущем периоде');
             if (d.unlinked) parts.push(d.unlinked + ' без счёта');
+            if (d.odataErrors) parts.push('ошибок 1С: ' + d.odataErrors);
             return parts.join(' · ') || null;
         },
     },

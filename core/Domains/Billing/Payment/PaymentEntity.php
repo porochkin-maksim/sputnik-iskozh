@@ -29,6 +29,7 @@ class PaymentEntity
     private ?FileCollection $files          = null;
     private ?float          $allocatedSum   = null;
     private ?float          $unallocatedSum = null;
+    private ?bool           $isLocked       = false;
 
     public function getId(): ?int
     {
@@ -222,12 +223,24 @@ class PaymentEntity
         return $this;
     }
 
+    public function getIsLocked(): ?bool
+    {
+        return $this->isLocked;
+    }
+
+    public function setIsLocked(?bool $isLocked): static
+    {
+        $this->isLocked = $isLocked;
+
+        return $this;
+    }
+
     public function isLocked(): bool
     {
         if (($this->allocatedSum ?? 0) > 0) {
             return true;
         }
 
-        return $this->invoice?->getPeriod()?->isClosed() ?? false;
+        return ($this->isLocked ?? false) || ($this->invoice?->getPeriod()?->isClosed() ?? false);
     }
 }

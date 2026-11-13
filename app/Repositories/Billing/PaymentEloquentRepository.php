@@ -3,6 +3,7 @@
 namespace App\Repositories\Billing;
 
 use App\Models\Account\Account;
+use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
@@ -75,5 +76,13 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
         return $query->select(Payment::TABLE . '.*')
             ->leftJoin(Account::TABLE, Account::TABLE . '.' . Account::ID, SearcherInterface::EQUALS, Payment::TABLE . '.' . Payment::ACCOUNT_ID)
             ->selectSub(Account::TABLE . '.' . Account::NUMBER, 'account_number');
+    }
+
+    public function lockByPeriodId(int $periodId): void
+    {
+        Payment::query()
+            ->where(Payment::IS_LOCKED, false)
+            ->whereHas(Payment::INVOICE, static fn(Builder $query) => $query->where(Invoice::PERIOD_ID, $periodId))
+            ->update([Payment::IS_LOCKED => true]);
     }
 }

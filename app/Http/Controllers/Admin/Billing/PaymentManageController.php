@@ -16,6 +16,8 @@ use App\Models\Billing\Payment;
 use App\Support\HistoryChangesRoute;
 use Carbon\Carbon;
 use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
+use Core\App\Billing\Payment\DeletePaymentCommand;
+use Core\App\Billing\Payment\ExportPaymentToODataCommand;
 use Core\App\Billing\Payment\LinkPaymentCommand;
 use Core\App\Billing\Payment\PayCommand;
 use Core\Domains\Access\PermissionEnum;
@@ -30,7 +32,6 @@ use Core\Domains\Billing\Payment\PaymentFileService;
 use Core\Domains\Billing\Payment\PaymentGate;
 use Core\Domains\Billing\Payment\PaymentSearcher;
 use Core\Domains\Billing\Payment\PaymentService;
-use Core\Domains\Billing\Payment\PaymentTransactionService;
 use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Domains\Billing\Period\PeriodGate;
 use Core\Domains\Billing\Period\PeriodService;
@@ -56,7 +57,8 @@ class PaymentManageController extends Controller
         private readonly TransactionService        $transactionService,
         private readonly PayCommand                $payCommand,
         private readonly RecalcClaimsPaidCommand   $recalcClaimsPaidCommand,
-        private readonly PaymentTransactionService $paymentTransactionService,
+        private readonly ExportPaymentToODataCommand $odataExportCommand,
+        private readonly DeletePaymentCommand        $deletePaymentCommand,
     )
     {
     }
@@ -251,6 +253,7 @@ class PaymentManageController extends Controller
             $request->getFloat('cost'),
             $request->getStringOrNull('comment'),
             $request->getIntOrNull('account_id'),
+            $request->getBool('verified'),
         );
 
         if ($payment === null) {
@@ -281,7 +284,7 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        return response()->json($this->paymentTransactionService->delete($id));
+        return response()->json($this->deletePaymentCommand->execute($id));
     }
 
     public function canPayAll(int $invoiceId): JsonResponse
@@ -401,6 +404,23 @@ class PaymentManageController extends Controller
         return response()->json([
             'invoices' => new InvoicesSelectResource($invoices->getItems()),
         ]);
+    }
+
+    public function odataExport(DefaultRequest $request, ?int $paymentId = null): JsonResponse
+    {
+        if ( ! lc::roleDecorator()->can(PermissionEnum::PAYMENTS_EDIT)) {
+            abort(403);
+        }
+
+        if ($paymentId) {
+            $this->odataExportCommand->exportPayment($paymentId);
+
+            return response()->json(['success' => true, 'message' => 'Платёж выгружен в 1С']);
+        }
+
+        $this->odataExportCommand->exportPending();
+
+        return response()->json(['success' => true, 'message' => 'Невыгруженные документы отправлены в 1С']);
     }
 
     private function fetchInvoice(int $invoiceId): ?InvoiceEntity

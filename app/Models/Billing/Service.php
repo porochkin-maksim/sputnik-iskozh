@@ -37,6 +37,11 @@ class Service extends AbstractModel
     public const string NAME        = 'name';
     public const string COST        = 'cost';
 
+    public const string ODATA_OPERATION    = 'odata_operation';
+    public const string ODATA_BASIS_KEY    = 'odata_basis_key';
+    public const string ODATA_CONTRACT_KEY = 'odata_contract_key';
+    public const string ODATA_ARTICLE_KEY  = 'odata_article_key';
+
     public const string RELATION_PERIOD = 'period';
 
     protected $guarded = [];
@@ -47,20 +52,28 @@ class Service extends AbstractModel
         self::PERIOD_TO   => self::CAST_DATETIME,
     ];
 
-    public const string TITLE_TYPE        = 'Тип';
-    public const string TITLE_PERIOD_ID   = 'Период';
-    public const string TITLE_PERIOD_FROM = 'Период действия с';
-    public const string TITLE_PERIOD_TO   = 'Период действия по';
-    public const string TITLE_NAME        = 'Название';
-    public const string TITLE_COST        = 'Стоимость';
+    public const string TITLE_TYPE               = 'Тип';
+    public const string TITLE_PERIOD_ID          = 'Период';
+    public const string TITLE_PERIOD_FROM        = 'Период действия с';
+    public const string TITLE_PERIOD_TO          = 'Период действия по';
+    public const string TITLE_NAME               = 'Название';
+    public const string TITLE_COST               = 'Стоимость';
+    public const string TITLE_ODATA_OPERATION    = 'Выгрузка в 1С: операция';
+    public const string TITLE_ODATA_BASIS_KEY    = 'Выгрузка в 1С: основание';
+    public const string TITLE_ODATA_CONTRACT_KEY = 'Выгрузка в 1С: договор';
+    public const string TITLE_ODATA_ARTICLE_KEY  = 'Выгрузка в 1С: статья движения ДС';
 
     public const array PROPERTIES_TO_TITLES = [
-        Service::TYPE        => self::TITLE_TYPE,
-        Service::PERIOD_ID   => self::TITLE_PERIOD_ID,
-        Service::PERIOD_FROM => self::TITLE_PERIOD_FROM,
-        Service::PERIOD_TO   => self::TITLE_PERIOD_TO,
-        Service::NAME        => self::TITLE_NAME,
-        Service::COST        => self::TITLE_COST,
+        Service::TYPE               => self::TITLE_TYPE,
+        Service::PERIOD_ID          => self::TITLE_PERIOD_ID,
+        Service::PERIOD_FROM        => self::TITLE_PERIOD_FROM,
+        Service::PERIOD_TO          => self::TITLE_PERIOD_TO,
+        Service::NAME               => self::TITLE_NAME,
+        Service::COST               => self::TITLE_COST,
+        Service::ODATA_OPERATION    => self::TITLE_ODATA_OPERATION,
+        Service::ODATA_BASIS_KEY    => self::TITLE_ODATA_BASIS_KEY,
+        Service::ODATA_CONTRACT_KEY => self::TITLE_ODATA_CONTRACT_KEY,
+        Service::ODATA_ARTICLE_KEY  => self::TITLE_ODATA_ARTICLE_KEY,
     ];
 
     public function period(): BelongsTo

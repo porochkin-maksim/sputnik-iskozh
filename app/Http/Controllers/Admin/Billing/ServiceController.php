@@ -8,6 +8,7 @@ use App\Http\Resources\Admin\Periods\PeriodsListResource;
 use App\Http\Resources\Admin\Services\ServiceResource;
 use App\Http\Resources\Admin\Services\ServicesListResource;
 use App\Http\Resources\Common\SelectResource;
+use App\Services\OData\ODataReferenceService;
 use App\Support\HistoryChangesRoute;
 use Core\App\Billing\Service\GetListCommand;
 use Core\App\Billing\Service\SaveCommand;
@@ -31,6 +32,7 @@ class ServiceController extends Controller
         private readonly PeriodGate            $periodGate,
         private readonly GetListCommand        $getListCommand,
         private readonly SaveCommand           $saveCommand,
+        private readonly ODataReferenceService $odataReferenceService,
     )
     {
     }
@@ -113,6 +115,10 @@ class ServiceController extends Controller
             cost      : $request->getFloat('cost'),
             periodFrom: $request->getDateOrNull('period_from'),
             periodTo  : $request->getDateOrNull('period_to'),
+            odataOperation  : $request->getStringOrNull('odata_operation'),
+            odataBasisKey   : $request->getStringOrNull('odata_basis_key'),
+            odataContractKey: $request->getStringOrNull('odata_contract_key'),
+            odataArticleKey : $request->getStringOrNull('odata_article_key'),
         );
 
         if ($service === null) {
@@ -131,5 +137,23 @@ class ServiceController extends Controller
         }
 
         return $this->serviceService->deleteById($id);
+    }
+
+    public function odataReferences(): JsonResponse
+    {
+        if ( ! lc::roleDecorator()->can(PermissionEnum::SERVICES_VIEW)) {
+            abort(403);
+        }
+
+        return response()->json($this->odataReferenceService->references());
+    }
+
+    public function odataReferencesSync(): JsonResponse
+    {
+        if ( ! lc::roleDecorator()->can(PermissionEnum::SERVICES_EDIT)) {
+            abort(403);
+        }
+
+        return response()->json($this->odataReferenceService->refresh());
     }
 }

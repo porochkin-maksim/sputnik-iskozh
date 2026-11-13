@@ -43,6 +43,7 @@ class Invoice extends AbstractModel
     public const string ROUNDING   = 'rounding';
     public const string NAME       = 'name';
     public const string COMMENT    = 'comment';
+    public const string IS_LOCKED  = 'is_locked';
 
     public const string RELATION_CLAIMS   = 'claims';
     public const string RELATION_PAYMENTS = 'payments';
@@ -53,10 +54,11 @@ class Invoice extends AbstractModel
     protected $guarded = [];
 
     protected $casts = [
-        self::COST    => self::CAST_FLOAT,
-        self::PAID    => self::CAST_FLOAT,
-        self::DEBT    => self::CAST_FLOAT,
-        self::ROUNDING => self::CAST_FLOAT,
+        self::COST      => self::CAST_FLOAT,
+        self::PAID      => self::CAST_FLOAT,
+        self::DEBT      => self::CAST_FLOAT,
+        self::ROUNDING  => self::CAST_FLOAT,
+        self::IS_LOCKED => self::CAST_BOOLEAN,
     ];
 
     public const string TITLE_PERIOD_ID  = 'Период';

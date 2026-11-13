@@ -19,4 +19,6 @@ interface TransactionRepositoryInterface
 
     /** @param int[] $paymentIds */
     public function deleteByPaymentIds(array $paymentIds): void;
+
+    public function lockByPeriodId(int $periodId): void;
 }

@@ -14,8 +14,10 @@ use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Period\PeriodEntity;
 use Core\Domains\Billing\Period\PeriodService;
+use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\Billing\Service\ServiceCatalogService;
 use Core\Domains\Billing\Service\ServiceTypeEnum;
+use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Exceptions\ValidationException;
 use Illuminate\Support\Facades\Log;
 
@@ -25,6 +27,8 @@ readonly class ClosePeriodCommand
         private PeriodService           $periodService,
         private InvoiceService          $invoiceService,
         private ClaimService            $claimService,
+        private PaymentService          $paymentService,
+        private TransactionService      $transactionService,
         private ClaimFactory            $claimFactory,
         private InvoiceFactory          $invoiceFactory,
         private ServiceCatalogService   $serviceService,
@@ -56,6 +60,8 @@ readonly class ClosePeriodCommand
 
         $this->periodService->save($period);
 
+        $this->lockPeriodEntities($periodId);
+
         $nextPeriod = $this->periodService->getOpenPeriodsAsc()->first();
 
         $invoices = $this->invoiceService->search(
@@ -77,6 +83,14 @@ readonly class ClosePeriodCommand
         foreach ($accountIds as $accountId) {
             $this->recalcClaimsPaidCommand->executeForAccount($accountId);
         }
+    }
+
+    private function lockPeriodEntities(int $periodId): void
+    {
+        $this->invoiceService->lockByPeriodId($periodId);
+        $this->paymentService->lockByPeriodId($periodId);
+        $this->claimService->lockByPeriodId($periodId);
+        $this->transactionService->lockByPeriodId($periodId);
     }
 
     private function migrateUnpaidClaimsToNextPeriod(

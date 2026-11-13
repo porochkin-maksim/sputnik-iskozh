@@ -33,6 +33,11 @@ readonly class PaymentService
         return $this->paymentRepository->deleteById($id);
     }
 
+    public function lockByPeriodId(int $periodId): void
+    {
+        $this->paymentRepository->lockByPeriodId($periodId);
+    }
+
     public function getVerifiedByAccount(?int $accountId): PaymentCollection
     {
         return $this->search(new PaymentSearcher()

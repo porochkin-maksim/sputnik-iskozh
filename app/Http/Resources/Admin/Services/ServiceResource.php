@@ -34,6 +34,10 @@ readonly class ServiceResource extends AbstractResource
             'periodTo'       => $this->service->getPeriodTo()?->toDateString(),
             'name'           => $this->service->getName(),
             'cost'           => $this->service->getCost(),
+            'odataOperation' => $this->service->getOdataOperation(),
+            'odataBasisKey'  => $this->service->getOdataBasisKey(),
+            'odataContractKey' => $this->service->getOdataContractKey(),
+            'odataArticleKey' => $this->service->getOdataArticleKey(),
             'actions'        => [
                 'periodClosed' => $period?->isClosed() ?? true,
                 'view'         => $access->can(PermissionEnum::SERVICES_VIEW),

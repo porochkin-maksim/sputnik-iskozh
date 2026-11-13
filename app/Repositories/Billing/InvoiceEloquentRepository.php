@@ -105,4 +105,12 @@ class InvoiceEloquentRepository implements InvoiceRepositoryInterface
             ->map(static fn($id) => (int) $id)
             ->all();
     }
+
+    public function lockByPeriodId(int $periodId): void
+    {
+        Invoice::query()
+            ->where(Invoice::PERIOD_ID, $periodId)
+            ->where(Invoice::IS_LOCKED, false)
+            ->update([Invoice::IS_LOCKED => true]);
+    }
 }

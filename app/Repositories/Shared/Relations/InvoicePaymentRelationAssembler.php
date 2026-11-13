@@ -37,6 +37,7 @@ readonly class InvoicePaymentRelationAssembler
             ->setComment($data->{InvoiceModel::COMMENT})
             ->setCreatedAt($data->{InvoiceModel::CREATED_AT})
             ->setUpdatedAt($data->{InvoiceModel::UPDATED_AT})
+            ->setIsLocked($data->{InvoiceModel::IS_LOCKED})
         ;
 
         if (isset($data->getRelations()[InvoiceModel::RELATION_SERVICE])) {
@@ -62,6 +63,7 @@ readonly class InvoicePaymentRelationAssembler
             ->setData($data->{PaymentModel::DATA})
             ->setPaidAt($data->{PaymentModel::PAID_AT})
             ->setAccountNumber($data->account_number)
+            ->setIsLocked($data->{PaymentModel::IS_LOCKED})
         ;
     }
 }

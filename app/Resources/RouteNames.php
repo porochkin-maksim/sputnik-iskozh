@@ -148,6 +148,8 @@ abstract class RouteNames
     public const string ADMIN_SERVICE_SAVE   = 'admin.service.save';
     public const string ADMIN_SERVICE_LIST   = 'admin.service.list';
     public const string ADMIN_SERVICE_DELETE = 'admin.service.delete';
+    public const string ADMIN_SERVICE_ODATA_REFERENCES        = 'admin.service.odata-references';
+    public const string ADMIN_SERVICE_ODATA_REFERENCES_SYNC   = 'admin.service.odata-references-sync';
 
     public const string ADMIN_PERIOD_INDEX  = 'admin.period.index';
     public const string ADMIN_PERIOD_CREATE = 'admin.period.create';
@@ -227,6 +229,8 @@ abstract class RouteNames
     public const string ADMIN_PAYMENT_MANAGE_VIEW                     = 'admin.payment.manage.view';
     public const string ADMIN_PAYMENT_MANAGE_SAVE                     = 'admin.payment.manage.save';
     public const string ADMIN_PAYMENT_MANAGE_DELETE                   = 'admin.payment.manage.delete';
+    public const string ADMIN_PAYMENT_MANAGE_ODATA_EXPORT             = 'admin.payment.manage.odata-export';
+    public const string ADMIN_PAYMENT_MANAGE_ODATA_EXPORT_PAYMENT      = 'admin.payment.manage.odata-export-payment';
     public const string ADMIN_PAYMENT_MANAGE_INVOICES                 = 'admin.payment.manage.get-invoices';
     public const string ADMIN_PAYMENT_MANAGE_ALLOCATE                 = 'admin.payment.manage.allocate';
     public const string ADMIN_PAYMENT_MANAGE_CLAIMS                   = 'admin.payment.manage.claims';

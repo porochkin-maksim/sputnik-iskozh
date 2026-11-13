@@ -36,6 +36,11 @@ readonly class InvoiceService
         return $this->invoiceRepository->deleteById($id);
     }
 
+    public function lockByPeriodId(int $periodId): void
+    {
+        $this->invoiceRepository->lockByPeriodId($periodId);
+    }
+
     public function getAccountsWithoutRegularInvoice(int $periodId): AccountCollection
     {
         return $this->accountService->getByIds($this->invoiceRepository->getAccountIdsWithoutRegularInvoice($periodId));

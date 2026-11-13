@@ -23,6 +23,7 @@ class ClaimEntity
     private ?ServiceEntity $service           = null;
     private ?ServiceEntity $originalService   = null;
     private ?InvoiceEntity $invoice           = null;
+    private ?bool          $isLocked          = false;
 
     public function getId(): ?int
     {
@@ -189,6 +190,18 @@ class ClaimEntity
         return $this;
     }
 
+    public function getIsLocked(): ?bool
+    {
+        return $this->isLocked;
+    }
+
+    public function setIsLocked(?bool $isLocked): static
+    {
+        $this->isLocked = $isLocked;
+
+        return $this;
+    }
+
     public function isPaid(): bool
     {
         return $this->getCost() === $this->getPaid();
@@ -196,6 +209,6 @@ class ClaimEntity
 
     public function isLocked(): bool
     {
-        return $this->invoice?->getPeriod()?->isClosed() ?? false;
+        return ($this->isLocked ?? false) || ($this->invoice?->getPeriod()?->isClosed() ?? false);
     }
 }

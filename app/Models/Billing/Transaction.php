@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int     $payment_id
  * @property ?int    $claim_id
  * @property float   $cost
+ * @property ?int    $type
  */
 class Transaction extends AbstractModel
 {
@@ -24,6 +25,8 @@ class Transaction extends AbstractModel
     public const string PAYMENT_ID = 'payment_id';
     public const string CLAIM_ID   = 'claim_id';
     public const string COST       = 'cost';
+    public const string TYPE       = 'type';
+    public const string IS_LOCKED  = 'is_locked';
 
     public const string CREATED_AT = 'created_at';
 
@@ -32,6 +35,8 @@ class Transaction extends AbstractModel
 
     protected $casts = [
         self::COST => self::CAST_FLOAT,
+        self::TYPE => self::CAST_INTEGER,
+        self::IS_LOCKED => self::CAST_BOOLEAN,
     ];
 
     public function payment(): BelongsTo

@@ -26,9 +26,24 @@ readonly class SaveCommand
         ?float           $cost,
         ?Carbon          $periodFrom = null,
         ?Carbon          $periodTo = null,
+        ?string          $odataOperation = null,
+        ?string          $odataBasisKey = null,
+        ?string          $odataContractKey = null,
+        ?string          $odataArticleKey = null,
     ): ?ServiceEntity
     {
-        $this->validator->validate($periodId, $type, $name, $cost, $periodFrom, $periodTo);
+        $this->validator->validate(
+            $periodId,
+            $type,
+            $name,
+            $cost,
+            $periodFrom,
+            $periodTo,
+            $odataOperation,
+            $odataBasisKey,
+            $odataContractKey,
+            $odataArticleKey,
+        );
 
         $service = $id
             ? $this->serviceService->getById($id)
@@ -46,6 +61,10 @@ readonly class SaveCommand
             ->setCost($cost)
             ->setPeriodFrom($periodFrom)
             ->setPeriodTo($periodTo)
+            ->setOdataOperation($odataOperation)
+            ->setOdataBasisKey($odataBasisKey)
+            ->setOdataContractKey($odataContractKey)
+            ->setOdataArticleKey($odataArticleKey)
         ;
 
         return $this->serviceService->save($service);

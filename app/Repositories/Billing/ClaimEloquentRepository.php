@@ -3,6 +3,7 @@
 namespace App\Repositories\Billing;
 
 use App\Models\Billing\Claim;
+use App\Models\Billing\Invoice;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
 use Core\Domains\Billing\Claim\ClaimCollection;
@@ -72,5 +73,13 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
     protected function getQuery(Builder $query): Builder
     {
         return $query->select(Claim::TABLE . '.*');
+    }
+
+    public function lockByPeriodId(int $periodId): void
+    {
+        Claim::query()
+            ->where(Claim::IS_LOCKED, false)
+            ->whereHas(Claim::RELATION_INVOICE, static fn(Builder $query) => $query->where(Invoice::PERIOD_ID, $periodId))
+            ->update([Claim::IS_LOCKED => true]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Billing;
 
+use App\Models\Billing\Invoice;
 use App\Models\Billing\Transaction;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
@@ -12,6 +13,7 @@ use Core\Domains\Billing\Transaction\TransactionSearcher;
 use Core\Domains\Billing\Transaction\TransactionSearchResponse;
 use Core\Repositories\RepositoryConfig;
 use Core\Repositories\SearcherInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 class TransactionEloquentRepository implements TransactionRepositoryInterface
 {
@@ -71,5 +73,14 @@ class TransactionEloquentRepository implements TransactionRepositoryInterface
     public function deleteByPaymentIds(array $paymentIds): void
     {
         Transaction::whereIn(Transaction::PAYMENT_ID, $paymentIds)->delete();
+    }
+
+    public function lockByPeriodId(int $periodId): void
+    {
+        Transaction::query()
+            ->where(Transaction::IS_LOCKED, false)
+            // только списания на начисления периода; остаток на балансе (claim_id = null) к периоду не относится
+            ->whereHas(Transaction::CLAIM . '.invoice', static fn(Builder $q) => $q->where(Invoice::PERIOD_ID, $periodId))
+            ->update([Transaction::IS_LOCKED => true]);
     }
 }

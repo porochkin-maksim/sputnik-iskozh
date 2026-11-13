@@ -33,6 +33,11 @@ readonly class TransactionService
         return $this->transactionRepository->deleteById($id);
     }
 
+    public function lockByPeriodId(int $periodId): void
+    {
+        $this->transactionRepository->lockByPeriodId($periodId);
+    }
+
     public function deleteByPaymentIds(array $paymentIds): void
     {
         $this->transactionRepository->deleteByPaymentIds($paymentIds);
