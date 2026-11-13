@@ -15,6 +15,11 @@ class LockedJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    /**
+     * Блокировка снимается после первой же попытки, поэтому повтор шёл бы уже без защиты
+     */
+    public int $tries = 1;
+
     public function __construct(
         private readonly string       $jobClass,
         private readonly array        $jobArgs,

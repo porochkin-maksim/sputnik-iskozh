@@ -38,7 +38,8 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            'retry_after' => 90,
+            // Должно быть больше --timeout воркера (600), иначе долгий джоб подхватит второй воркер
+            'retry_after' => 660,
             'after_commit' => false,
         ],
 

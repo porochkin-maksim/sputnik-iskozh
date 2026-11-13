@@ -32,7 +32,7 @@ class StartQueueWorker extends Command
 
     private function startWorker(string $queue, int $workerNumber): void
     {
-        $command = "php artisan queue:work database --queue={$queue} --stop-when-empty --sleep=3 --tries=3 --verbose";
+        $command = "php artisan queue:work database --queue={$queue} --stop-when-empty --sleep=3 --tries=3 --timeout=600 --verbose";
         $logFile = storage_path("logs/queue-{$queue}-worker-{$workerNumber}.log");
 
         // Проверяем, не запущен ли уже такой воркер

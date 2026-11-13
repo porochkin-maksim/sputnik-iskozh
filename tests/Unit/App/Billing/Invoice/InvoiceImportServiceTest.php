@@ -32,12 +32,11 @@ class InvoiceImportServiceTest extends TestCase
 
     public function test_save_payments_throws_when_lock_unavailable(): void
     {
-        $this->lockService->method('isAvailable')
+        $this->lockService->method('acquire')
             ->with(LockNameEnum::SAVE_IMPORT_PAYMENTS_JOB)
             ->willReturn(false)
         ;
 
-        $this->lockService->expects($this->never())->method('lock');
         $this->eventDispatcher->expects($this->never())->method('dispatch');
 
         try {
@@ -51,14 +50,10 @@ class InvoiceImportServiceTest extends TestCase
 
     public function test_save_payments_dispatches_event(): void
     {
-        $this->lockService->method('isAvailable')
+        $this->lockService->expects($this->once())
+            ->method('acquire')
             ->with(LockNameEnum::SAVE_IMPORT_PAYMENTS_JOB)
             ->willReturn(true)
-        ;
-
-        $this->lockService->expects($this->once())
-            ->method('lock')
-            ->with(LockNameEnum::SAVE_IMPORT_PAYMENTS_JOB)
         ;
 
         $this->eventDispatcher->expects($this->once())

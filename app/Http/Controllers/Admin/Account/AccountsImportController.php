@@ -66,7 +66,7 @@ class AccountsImportController extends Controller
             abort(403);
         }
 
-        if ( ! $this->lockService->isAvailable(LockNameEnum::SAVE_IMPORT_ACCOUNTS_JOB)) {
+        if ( ! $this->lockService->acquire(LockNameEnum::SAVE_IMPORT_ACCOUNTS_JOB)) {
             return response()->json(['error' => 'Система осуществляет импорт предыдущих данных'], 423);
         }
 

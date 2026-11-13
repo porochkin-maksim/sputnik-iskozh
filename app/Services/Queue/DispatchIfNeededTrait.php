@@ -5,11 +5,9 @@ namespace App\Services\Queue;
 use Core\Domains\Infra\DbLock\Enum\LockNameEnum;
 use Core\Domains\Infra\DbLock\Service\LockService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use ReflectionMethod;
 use ReflectionNamedType;
 use RuntimeException;
-use Throwable;
 
 trait DispatchIfNeededTrait
 {
@@ -25,86 +23,53 @@ trait DispatchIfNeededTrait
     }
 
     /**
-     * Диспатчит задачу только если она не была уже запущена для этого счёта
+     * Ставит задачу в очередь, если такая же (по идентификатору) ещё не ждёт запуска.
+     *
+     * Блокировка очереди живёт от диспатча до начала обработки: событие,
+     * пришедшее во время обработки, поставит новый запуск и не потеряется.
      */
     public static function dispatchIfNeeded(mixed ...$args): bool
     {
-        $lockService = app(LockService::class);
-        $lockName    = self::getLockName();
-        $job         = new self(...$args);
+        $job = new self(...$args);
 
-        // Проверяем доступность блокировки
-        if ( ! $lockService->isAvailable($lockName, $job->getIdentificator())) {
+        if ( ! app(LockService::class)->acquire(self::getLockName(), self::ttl(), $job->getIdentificator())) {
             return false;
         }
 
-        // 1. Сначала создаём блокировку
-        $lockService->lock($lockName, self::ttl(), $job->getIdentificator());
-
-        // 2. Диспатчим джобу
         dispatch($job);
 
         return true;
     }
 
     /**
-     * Сейчас же диспатчит задачу только если она не была уже запущена для этого счёта
+     * Выполняет задачу сейчас же. Ожидающий в очереди джоб этому не мешает:
+     * одновременную обработку одного идентификатора исключает {@see self::runExclusive()}.
      */
     public static function dispatchSyncIfNeeded(mixed ...$args): bool
     {
-        $lockService = app(LockService::class);
-        $lockName    = self::getLockName();
-        $job         = new self(...$args);
-
-        // Проверяем доступность блокировки
-        if ( ! $lockService->isAvailable($lockName, $job->getIdentificator())) {
-            return false;
-        }
-
-        // 1. Сначала создаём блокировку
-        $lockService->lock($lockName, self::ttl(), $job->getIdentificator());
-
-        // 2. Диспатчим джобу
-        dispatch_sync($job);
+        new self(...$args)->runExclusive();
 
         return true;
     }
 
     public function handle(): void
     {
-        try {
-            $closure = fn() => $this->callProcess();
+        // Снимаем до обработки: с этого момента новые события ставят новый запуск
+        app(LockService::class)->release(self::getLockName(), $this->getIdentificator());
 
-            DB::transaction($closure);
-        }
-        finally {
-            $this->releaseLock();
-        }
+        $this->runExclusive();
     }
 
     /**
-     * Освобождает блокировку
+     * Обработка в транзакции под взаимным исключением по идентификатору.
      */
-    private function releaseLock(): void
+    private function runExclusive(): void
     {
-        try {
-            app(LockService::class)->release(self::getLockName(), $this->getIdentificator());
-        }
-        catch (Throwable $e) {
-            Log::error('Не вышло освободить блокировку', [
-                'lock_name' => self::getLockName()->value,
-                'id'        => $this->getIdentificator(),
-                'error'     => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Обработчик ошибок (вызывается после всех попыток)
-     */
-    public function failed(Throwable $exception): void
-    {
-        $this->releaseLock();
+        app(LockService::class)->exclusive(
+            self::getLockName(),
+            $this->getIdentificator(),
+            fn() => DB::transaction(fn() => $this->callProcess()),
+        );
     }
 
     private function callProcess(): mixed

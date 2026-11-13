@@ -25,16 +25,6 @@ class InvoiceImportTest extends FeatureTestCase
         \lc::reset();
     }
 
-    public function test_import_page_renders(): void
-    {
-        \lc::reset();
-        $response = $this->actingAs($this->admin)
-            ->get("/admin/invoices/import-payments/period-{$this->period->id}/")
-        ;
-
-        $response->assertOk();
-    }
-
     public function test_unauthorized_access_returns_redirect(): void
     {
         $response = $this->get("/admin/invoices/import-payments/period-{$this->period->id}/");

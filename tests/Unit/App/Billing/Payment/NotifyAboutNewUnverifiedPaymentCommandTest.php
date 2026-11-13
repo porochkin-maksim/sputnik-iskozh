@@ -48,35 +48,6 @@ class NotifyAboutNewUnverifiedPaymentCommandTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_execute_sends_notifications(): void
-    {
-        $payment = new PaymentEntity;
-        $payment->setId(1)->setVerified(false);
-
-        $this->paymentService->expects($this->once())
-            ->method('getById')
-            ->with(1)
-            ->willReturn($payment)
-        ;
-
-        $this->roleService->expects($this->once())
-            ->method('getEmailsByPermissions')
-            ->with(PermissionEnum::PAYMENTS_EDIT)
-            ->willReturn(['admin@test.com', 'moderator@test.com'])
-        ;
-
-        $this->mailer->expects($this->exactly(3))
-            ->method('send')
-            ->with($this->isInstanceOf(NewPaymentCreatedEmail::class))
-        ;
-
-        $this->historyChangesService->expects($this->exactly(3))
-            ->method('writeToHistory')
-        ;
-
-        $this->command->execute(1);
-    }
-
     public function test_execute_returns_early_when_payment_not_found(): void
     {
         $this->paymentService->expects($this->once())

@@ -6,14 +6,13 @@ use Core\App\Files\FileCleanupService;
 use Core\Domains\Files\FileTypeEnum;
 use Core\Domains\Infra\DbLock\Enum\LockNameEnum;
 use App\Services\Queue\DispatchIfNeededTrait;
-use App\Services\Queue\LockableJobInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-class DeleteFilesJob implements ShouldQueue, LockableJobInterface
+class DeleteFilesJob implements ShouldQueue
 {
     use DispatchIfNeededTrait;
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;

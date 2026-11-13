@@ -33,7 +33,7 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
         ;
 
-        $schedule->command(sprintf('queue:work --queue=%s --stop-when-empty --sleep=3 --tries=3 --verbose', implode(',', QueueEnum::values())))
+        $schedule->command(sprintf('queue:work --queue=%s --stop-when-empty --sleep=3 --tries=3 --timeout=600 --verbose', implode(',', QueueEnum::values())))
             ->everyMinute()
             ->name('queue.work-normal')
             ->withoutOverlapping()

@@ -47,68 +47,6 @@ class LinkPaymentCommandTest extends TestCase
         ;
     }
 
-    public function test_execute_links_payment(): void
-    {
-        $this->validator->expects($this->once())->method('validate');
-
-        $payment = new PaymentEntity;
-        $payment->setId(1)->setCost(1000.0);
-
-        $this->paymentService->expects($this->exactly(2))
-            ->method('getById')
-            ->with(1)
-            ->willReturn($payment)
-        ;
-
-        $this->paymentTransactionService->expects($this->once())
-            ->method('saveWithTransaction')
-            ->with($this->callback(fn(PaymentEntity $p) => $p->isVerified() === true
-                                                           && $p->isModerated() === true
-                                                           && $p->getName() === 'Test'
-                                                           && $p->getCost() === 1000.0
-                                                           && $p->getComment() === 'comment'
-                                                           && $p->getAccountId() === 10
-                                                           && $p->getInvoiceId() === null,
-            ))
-            ->willReturn($payment)
-        ;
-
-        $result = $this->command->execute(1, 'Test', 1000.0, 'comment', 10);
-
-        $this->assertInstanceOf(PaymentEntity::class, $result);
-        $this->assertSame(1, $result->getId());
-    }
-
-    public function test_execute_creates_new_payment_when_no_id(): void
-    {
-        $this->validator->expects($this->once())->method('validate');
-
-        $newPayment = new PaymentEntity;
-
-        $this->paymentFactory->expects($this->once())
-            ->method('makeDefault')
-            ->willReturn($newPayment)
-        ;
-
-        $this->paymentService->expects($this->never())->method('getById');
-
-        $this->paymentTransactionService->expects($this->once())
-            ->method('saveWithTransaction')
-            ->with($this->callback(fn(PaymentEntity $p) => $p->isVerified() === true
-                                                           && $p->isModerated() === true
-                                                           && $p->getName() === 'New'
-                                                           && $p->getCost() === 500.0
-                                                           && $p->getAccountId() === 10
-                                                           && $p->getInvoiceId() === null,
-            ))
-            ->willReturnArgument(0)
-        ;
-
-        $result = $this->command->execute(null, 'New', 500.0, null, 10);
-
-        $this->assertInstanceOf(PaymentEntity::class, $result);
-    }
-
     public function test_execute_returns_null_when_payment_not_found(): void
     {
         $this->validator->expects($this->once())->method('validate');

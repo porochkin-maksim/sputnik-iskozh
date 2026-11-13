@@ -28,46 +28,66 @@ class LockService
     }
 
     /**
-     * Проверяет, доступно ли имя для захвата (нет активной блокировки)
+     * Атомарно захватывает блокировку: проверка и захват — одно действие,
+     * единственность владельца гарантирует уникальный индекс по имени.
+     *
+     * @return bool false, если блокировка уже занята
      */
-    public function isAvailable(LockNameEnum $lockName, string|int|null $postfix = null): bool
+    public function acquire(LockNameEnum $lockName, int $minutes = 60, string|int|null $postfix = null): bool
     {
-        return ! $this->isLocked($lockName, $postfix);
+        $name     = $this->makeName($lockName, $postfix);
+        $now      = Carbon::now();
+        $expireAt = $now->copy()->addMinutes($minutes);
+
+        $inserted = Lock::query()->insertOrIgnore([
+            Lock::NAME       => $name,
+            Lock::EXPIRE_AT  => $expireAt,
+            Lock::CREATED_AT => $now,
+            Lock::UPDATED_AT => $now,
+        ]);
+
+        if ($inserted > 0) {
+            return true;
+        }
+
+        // Имя занято: перехватить можно только истёкшую блокировку
+        return Lock::where(Lock::NAME, $name)
+            ->where(Lock::EXPIRE_AT, '<=', $now)
+            ->update([Lock::EXPIRE_AT => $expireAt]) > 0
+        ;
     }
 
     /**
-     * Захватывает блокировку.
+     * Выполняет обработчик под взаимным исключением по имени.
+     * Блокировка принадлежит соединению с БД: если процесс умер, она снимается сама.
      *
-     * @throws RuntimeException Если блокировка уже активна
+     * @throws RuntimeException Если блокировку не удалось дождаться
      */
-    public function lock(LockNameEnum $lockName, int $minutes = 60, string|int|null $postfix = null): void
+    public function exclusive(
+        LockNameEnum    $lockName,
+        string|int|null $postfix,
+        callable        $callback,
+        int             $waitSeconds = 30,
+    ): mixed
     {
         $name = $this->makeName($lockName, $postfix);
 
-        $this->dbService->transaction(function () use ($name, $minutes) {
-            // Удаляем истекшие блокировки
-            Lock::where(Lock::NAME, $name)
-                ->where(Lock::EXPIRE_AT, '<=', Carbon::now())
-                ->delete()
-            ;
+        // Имена GET_LOCK общие на весь сервер и не длиннее 64 символов
+        $rows = $this->dbService->select(
+            "SELECT GET_LOCK(SHA1(CONCAT(DATABASE(), ':', ?)), ?) AS acquired",
+            [$name, $waitSeconds],
+        );
 
-            // Проверяем наличие активной блокировки
-            $locked = Lock::where(Lock::NAME, $name)
-                ->where(Lock::EXPIRE_AT, '>', Carbon::now())
-                ->lockForUpdate()
-                ->exists()
-            ;
+        if ((int) ($rows[0]->acquired ?? 0) !== 1) {
+            throw new RuntimeException("Не удалось дождаться блокировки '{$name}'.");
+        }
 
-            if ($locked) {
-                throw new RuntimeException("Блокировка '{$name}' уже активна.");
-            }
-
-            // Создаём новую блокировку
-            Lock::create([
-                Lock::NAME      => $name,
-                Lock::EXPIRE_AT => Carbon::now()->addMinutes($minutes),
-            ]);
-        });
+        try {
+            return $callback();
+        }
+        finally {
+            $this->dbService->select("SELECT RELEASE_LOCK(SHA1(CONCAT(DATABASE(), ':', ?)))", [$name]);
+        }
     }
 
     /**

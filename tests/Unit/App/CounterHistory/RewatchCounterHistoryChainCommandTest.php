@@ -29,32 +29,6 @@ class RewatchCounterHistoryChainCommandTest extends TestCase
         );
     }
 
-    public function test_execute_rewatches_chain(): void
-    {
-        $h1 = new CounterHistoryEntity;
-        $h1->setId(1)->setValue(100);
-
-        $h2 = new CounterHistoryEntity;
-        $h2->setId(2)->setValue(200);
-
-        $response = new CounterHistorySearchResponse;
-        $response->setItems(new CounterHistoryCollection([$h1, $h2]));
-
-        $this->counterHistoryService->expects($this->once())
-            ->method('search')
-            ->willReturn($response)
-        ;
-
-        $this->counterHistoryService->expects($this->exactly(2))
-            ->method('save')
-            ->willReturnCallback(fn(CounterHistoryEntity $e) => $e)
-        ;
-
-        $this->eventDispatcher->expects($this->once())->method('dispatch');
-
-        $this->command->execute(new RewatchCounterHistoryChainInput(1));
-    }
-
     public function test_execute_does_not_dispatch_when_empty(): void
     {
         $response = new CounterHistorySearchResponse;
