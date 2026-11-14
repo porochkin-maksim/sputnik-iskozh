@@ -1,6 +1,6 @@
 # План: баланс лицевого счёта и неизменяемые списания (Allocation)
 
-Статус: **предложение**, не реализовано. Связанные документы:
+Статус: **согласовано направление**, решения — §7. Не реализовано (кроме этапа 0). Связанные документы:
 `docs/billing-invoice-model.md` (счета и начисления), `docs/payment-balance-types-plan.md` (типы и 1С),
 `docs/1c-odata-payments.md` (выгрузка).
 
@@ -39,7 +39,7 @@
 ## 3. Целевая модель данных
 
 ```
-payments (без изменений по сути; invoice_id/period — только информационно, nullable)
+payments (период не нужен — invoice_id удаляется на этапе 6)
   id, account_id, cost, paid_at, verified, ...
 
 billing_allocations (новая)
