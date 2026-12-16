@@ -35,7 +35,14 @@ class ReconcileBilling extends Command
                 'Начисления' => 'SELECT c.id FROM claims c JOIN invoices i ON i.id=c.invoice_id
                     LEFT JOIN (SELECT claim_id,SUM(amount) paid FROM billing_allocations WHERE reversed_at IS NULL GROUP BY claim_id) a
                     ON a.claim_id=c.id WHERE c.is_locked<>i.is_locked OR (i.type=3 AND c.cost<>c.paid)
-                    OR (i.type<>3 AND (c.paid<>COALESCE(a.paid,0) OR c.paid>c.cost OR c.paid<0))',
+                    OR (i.type<>3 AND (c.paid<>COALESCE(a.paid,0) OR c.paid>c.cost+c.cash_rounding OR c.paid<0))',
+                'Округления' => 'SELECT c.id FROM claims c
+                    LEFT JOIN (SELECT claim_id,SUM(amount) amount FROM billing_events
+                        WHERE kind IN ("cash_rounding","rounding_reversal") GROUP BY claim_id) e ON e.claim_id=c.id
+                    WHERE c.cash_rounding<>COALESCE(e.amount,0)
+                    UNION ALL SELECT i.id FROM invoices i JOIN claims c ON c.invoice_id=i.id
+                    GROUP BY i.id,i.rounding_payment_id,i.rounding,i.cost HAVING SUM(c.cash_rounding)<>IF(i.rounding_payment_id IS NULL,0,i.rounding)
+                        OR (i.rounding_payment_id IS NOT NULL AND SUM(c.cost+c.cash_rounding)<>i.cost)',
                 'Счета' => 'SELECT i.id FROM invoices i JOIN periods p ON p.id=i.period_id
                     LEFT JOIN (SELECT invoice_id,SUM(paid) paid FROM claims GROUP BY invoice_id) c ON i.id=c.invoice_id
                     WHERE i.is_locked<>p.is_closed OR i.paid<>COALESCE(c.paid,0) OR (i.type=3 AND i.paid<>i.cost)',
@@ -43,7 +50,7 @@ class ReconcileBilling extends Command
                     SELECT account_id,cost amount FROM payments WHERE verified=1
                     UNION ALL SELECT account_id,amount FROM billing_events WHERE kind IN ("refund","cancellation")
                     UNION ALL SELECT account_id,-amount FROM billing_allocations WHERE reversed_at IS NULL
-                    UNION ALL SELECT account_id,IF(kind IN ("receipt","opening_receipt","refund","cancellation"),-amount,amount) FROM billing_events
+                    UNION ALL SELECT account_id,IF(kind IN ("receipt","opening_receipt","refund","cancellation"),-amount,amount) FROM billing_events WHERE kind NOT IN ("cash_rounding","rounding_reversal")
                     ) t GROUP BY account_id HAVING SUM(amount)<>0',
             ];
             if ($this->option('migration')) {

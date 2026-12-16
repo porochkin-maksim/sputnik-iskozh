@@ -92,6 +92,7 @@
                         <div class="profile-invoice-chip">
                             <span class="profile-invoice-chip__label">Стоимость</span>
                             <span class="profile-invoice-chip__value">{{ invoice.cost }}</span>
+                            <small v-if="invoice.cashRounding">Включая округление {{ invoice.cashRounding }}</small>
                         </div>
                         <div class="profile-invoice-chip">
                             <span class="profile-invoice-chip__label">Оплачено</span>

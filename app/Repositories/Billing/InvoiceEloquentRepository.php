@@ -78,9 +78,13 @@ class InvoiceEloquentRepository implements InvoiceRepositoryInterface
         if ($model?->is_locked || \App\Models\Billing\Period::query()->whereKey($invoice->getPeriodId())->sharedLock()->value('is_closed')) {
             throw new \Core\Exceptions\ValidationException([], 'Изменение закрытого счёта запрещено');
         }
+        if ($model && $model->rounding_payment_id !== $invoice->getRoundingPaymentId()) {
+            throw new \Core\Exceptions\ValidationException([], 'Округление изменилось. Обновите счёт');
+        }
         /** @var Invoice $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($invoice, $model);
         $model->save();
+        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
 
         return $this->mapper->makeEntityFromRepositoryData($model);
     }

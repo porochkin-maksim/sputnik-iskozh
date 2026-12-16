@@ -98,11 +98,11 @@ class TreasuryController extends Controller
                 ];
             }
 
-            $cost        = $invoice->getCost();
+            $cost        = $invoice->getPayable();
             $paid        = $invoice->getPaid();
             $rounding    = $invoice->getRounding();
             $debtCost    = $cost === 0.0 ? 0.0 : $invoice->getDebt();
-            $invoiceCost = MoneyService::subtract($cost, $rounding);
+            $invoiceCost = MoneyService::subtract($invoice->getCost(), $rounding);
 
             $detailCost = [
                 'total'    => $invoiceCost,
@@ -119,6 +119,7 @@ class TreasuryController extends Controller
                 'delta'      => $invoice->getDelta(),
                 'rounding'   => $rounding,
                 'detailCost' => $detailCost,
+                'cashRounded' => $invoice->getRoundingPaymentId() !== null,
                 'isPaid'     => $invoice->isPaid(),
                 'claims'     => $claims,
             ];
@@ -251,7 +252,10 @@ class TreasuryController extends Controller
         }
 
         try {
-            $paymentId = $this->treasuryPayment->execute($accountId, $amount, $allocations, lc::user()->getId());
+            $paymentId = $this->treasuryPayment->execute(
+                $accountId, $amount, $allocations, lc::user()->getId(),
+                $request->getIntOrNull('round_invoice_id'), $request->getIntOrNull('cash_cents'),
+            );
         }
         catch (ValidationException $e) {
             return response()->json(['message' => $e->getMessage()], 422);

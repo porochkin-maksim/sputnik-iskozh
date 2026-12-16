@@ -55,7 +55,7 @@ readonly class AllocationService
         ?array            &$pool = null,
     ): float
     {
-        $amount = Kopecks::from((float) $claim->getCost()) - Kopecks::from($this->getPaid($claim));
+        $amount = Kopecks::from((float) $claim->getPayable()) - Kopecks::from($this->getPaid($claim));
         if ($limit !== null) {
             $amount = min($amount, Kopecks::from($limit));
         }
@@ -173,7 +173,7 @@ readonly class AllocationService
             throw new ValidationException([], 'Недостаточно свободных средств на поступлении');
         }
 
-        $claimRemaining = self::money((float) $claim->getCost() - $this->allocationRepository->getActiveAllocatedSumByClaimId($claim->getId()));
+        $claimRemaining = self::money((float) $claim->getPayable() - $this->allocationRepository->getActiveAllocatedSumByClaimId($claim->getId()));
 
         if ($amount > $claimRemaining) {
             throw new ValidationException([], 'Сумма списания превышает остаток по начислению');
@@ -221,7 +221,7 @@ readonly class AllocationService
     /** Освобождаем последние списания, частично сохранённая сумма остаётся на исходном платеже. */
     public function releaseExcess(ClaimEntity $claim, PaymentCollection $payments): void
     {
-        $excess = Kopecks::from($this->getPaid($claim)) - Kopecks::from((float) $claim->getCost());
+        $excess = Kopecks::from($this->getPaid($claim)) - Kopecks::from((float) $claim->getPayable());
         if ($excess <= 0) {
             return;
         }

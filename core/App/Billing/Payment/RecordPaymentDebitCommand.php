@@ -14,6 +14,7 @@ readonly class RecordPaymentDebitCommand
         private AccountLockInterface $lock,
         private PaymentRepositoryInterface $payments,
         private BalanceService $balance,
+        private \Core\Domains\Billing\Payment\CashRoundingRepositoryInterface $rounding,
     )
     {
     }
@@ -33,6 +34,9 @@ readonly class RecordPaymentDebitCommand
                 || ($kind === 'cancellation' && $amount !== $payment->getCost())
                 || Kopecks::from($amount) > Kopecks::from($this->balance->getFreeAmount($id))) {
                 throw new ValidationException([], 'Операция недоступна. Сначала проверьте статус и сторнируйте необходимые списания');
+            }
+            if ($kind === 'cancellation') {
+                $this->rounding->reverse($id, $userId, trim($reason));
             }
             $this->payments->recordDebit($id, $kind, $amount, trim($reference), trim($reason), $userId);
         });

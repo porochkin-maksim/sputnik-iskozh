@@ -41,21 +41,6 @@
     </div>
 
     <div
-        v-if="localInvoice.detailCost?.rounding"
-        class="mt-2 text-muted small"
-    >
-        <button v-if="canEdit" class="btn btn-sm btn-outline-secondary" @click="$emit('edit-rounding')">
-
-            <i class="fa fa-calculator me-1"
-               aria-hidden="true"></i>Округление: {{ formatMoney(localInvoice.detailCost.rounding) }}
-        </button>
-        <template v-else>
-            <i class="fa fa-calculator me-1" aria-hidden="true"></i>
-            <span>Округление: {{ formatMoney(localInvoice.detailCost.rounding) }}</span>
-        </template>
-    </div>
-
-    <div
         v-if="balance !== null"
         class="my-3 p-3 bg-light rounded border"
     >
@@ -86,5 +71,4 @@ defineProps({
     statusAlertClass: { type: String, required: true },
 });
 
-defineEmits(['edit-rounding']);
 </script>

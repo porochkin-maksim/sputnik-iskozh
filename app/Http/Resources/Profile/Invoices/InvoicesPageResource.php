@@ -98,6 +98,7 @@ readonly class InvoicesPageResource extends AbstractResource
                 'periodName'   => $invoice->getPeriod()?->getName(),
                 'title'        => $invoice->getName() ?: ($invoice->getType()?->isRegular() ? 'Основной' : null),
                 'cost'         => $formatMoney($invoice->getCost()),
+                'cashRounding' => $invoice->getRoundingPaymentId() ? $formatMoney($invoice->getRounding()) : null,
                 'paid'         => $formatMoney($invoice->getPaid()),
                 'delta'        => $formatMoney($invoice->getDelta()),
                 'deltaNumeric' => (float) $invoice->getDelta(),

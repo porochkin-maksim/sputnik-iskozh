@@ -32,6 +32,7 @@
                             <div class="profile-payment-card__amount">{{ formatMoney(payment.cost) }}</div>
                         </div>
                     </div>
+                    <small v-if="payment.cashRounding">Округление при приёме {{ formatMoney(payment.cashRounding) }}</small>
                     <div class="profile-payment-card__meta">
                         <div class="profile-payment-chip">
                             <span class="profile-payment-chip__label" v-if="payment.periodName">Период</span>

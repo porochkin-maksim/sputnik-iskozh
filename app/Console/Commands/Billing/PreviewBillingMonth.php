@@ -40,6 +40,7 @@ class PreviewBillingMonth extends Command
             'accounts' => [],
             'receipts_and_debits' => [],
             'distributions' => [],
+            'roundings' => [],
             'issues' => [],
         ];
         if (substr($activation, 0, 7) > $month) {
@@ -60,6 +61,18 @@ class PreviewBillingMonth extends Command
             }
             if (!$opening && !$event->accounting_date) {
                 $report['issues'][] = $event->event_key . ' — неизвестна дата';
+                continue;
+            }
+            if (in_array($event->kind, ['cash_rounding', 'rounding_reversal'], true)) {
+                if ($event->accounting_date >= $start->toDateString()) {
+                    $report['roundings'][] = [
+                        'key' => $event->event_key, 'original_event_id' => $event->original_event_id,
+                        'account_id' => $event->account_id, 'payment_id' => $event->payment_id,
+                        'claim_id' => $event->claim_id, 'service_id' => $event->service_id,
+                        'date' => $event->accounting_date, 'amount' => $event->cents,
+                        'analytics' => json_decode($event->analytics, true, flags: JSON_THROW_ON_ERROR),
+                    ];
+                }
                 continue;
             }
             $account = $event->account_id;

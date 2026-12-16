@@ -5,7 +5,6 @@ namespace Core\App\Billing\Invoice;
 use Core\Domains\Billing\Kopecks;
 use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\Contracts\AccountLockInterface;
-use Core\Domains\Account\AccountIdEnum;
 use Core\Domains\Billing\Allocation\AllocationService;
 use Core\Domains\Billing\Claim\ClaimCollection;
 use Core\Domains\Billing\Claim\ClaimEntity;
@@ -151,7 +150,7 @@ readonly class RecalcClaimsPaidCommand
     {
         $allocated = $this->allocationService->getPaid($claim);
 
-        if ($claim->isLocked() || Kopecks::from($allocated) <= Kopecks::from((float) $claim->getCost())) {
+        if ($claim->isLocked() || Kopecks::from($allocated) <= Kopecks::from($claim->getPayable())) {
             $claim->setPaid($allocated);
 
             return;
@@ -175,31 +174,9 @@ readonly class RecalcClaimsPaidCommand
 
         $totalCost = Kopecks::round($totalCost);
         $totalPaid = Kopecks::round($totalPaid);
-        if ($invoice->getAccountId() === AccountIdEnum::SNT->value) {
-            $rounding    = 0.0;
-            $invoiceCost = round($totalCost, 2);
-        }
-        else {
-            $cents = $totalCost - (float) (int) $totalCost;
-            if ($cents >= 0.50) {
-                $rounding    = 1.0 - $cents;
-                $invoiceCost = (float) ((int) $totalCost + 1);
-            }
-            else {
-                $rounding    = -$cents;
-                $invoiceCost = (float) (int) $totalCost;
-            }
-        }
-
-        // debt пропорционально округлённой стоимости
-        $adjustedDebt = $totalCost > 0
-            ? round($debtAmount / $totalCost * $invoiceCost, 2)
-            : 0.0;
-
-        $invoice->setCost($invoiceCost);
+        $invoice->setCost(Kopecks::round($totalCost + $invoice->getRounding()));
         $invoice->setPaid($totalPaid);
-        $invoice->setDebt($adjustedDebt);
-        $invoice->setRounding($rounding);
+        $invoice->setDebt(Kopecks::round($debtAmount));
 
         $this->invoiceService->save($invoice);
     }

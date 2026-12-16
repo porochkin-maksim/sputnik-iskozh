@@ -35,7 +35,7 @@ readonly class ClaimResource extends AbstractResource
             'cost'       => $this->claim->getCost(),
             'paid'       => (float) ($this->claim->getPaid() ?? 0),
             'quantity'   => $this->claim->getQuantity(),
-            'delta'      => $this->claim->getCost() - $this->claim->getPaid(),
+            'delta'      => $this->claim->getDelta(),
             'serviceId'  => $this->claim->getServiceId(),
             'isDebt'     => $claimServiceType?->isDebt(),
             'isLocked'   => $this->claim->isLocked(),

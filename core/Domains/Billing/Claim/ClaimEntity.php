@@ -26,6 +26,25 @@ class ClaimEntity
     private ?InvoiceEntity $invoice           = null;
     private ?bool          $isLocked          = false;
 
+    private float $cashRounding = 0.0;
+
+    public function setCashRounding(float $amount): static
+    {
+        $this->cashRounding = $amount;
+
+        return $this;
+    }
+
+    public function getCashRounding(): float
+    {
+        return $this->cashRounding;
+    }
+
+    public function getPayable(): float
+    {
+        return Kopecks::round((float) $this->cost + $this->cashRounding);
+    }
+
     public function getId(): ?int
     {
         return $this->id;
@@ -161,7 +180,7 @@ class ClaimEntity
             return null;
         }
 
-        return Kopecks::rubles(Kopecks::from($this->getCost()) - Kopecks::from($this->getPaid()));
+        return Kopecks::rubles(Kopecks::from($this->getPayable()) - Kopecks::from($this->getPaid()));
     }
 
     public function getService(): ?ServiceEntity
@@ -214,7 +233,7 @@ class ClaimEntity
 
     public function isPaid(): bool
     {
-        return $this->getCost() === $this->getPaid();
+        return $this->getPayable() === $this->getPaid();
     }
 
     public function isLocked(): bool

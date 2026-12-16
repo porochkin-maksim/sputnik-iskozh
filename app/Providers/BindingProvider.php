@@ -132,6 +132,7 @@ class BindingProvider extends ServiceProvider
         $this->app->bind(CounterRepositoryInterface::class, CounterEloquentRepository::class);
         $this->app->bind(CounterHistoryRepositoryInterface::class, CounterHistoryEloquentRepository::class);
         $this->app->bind(OptionRepositoryInterface::class, OptionEloquentRepository::class);
+        $this->app->bind(\Core\Domains\Billing\Payment\CashRoundingRepositoryInterface::class, \App\Repositories\Billing\CashRoundingRepository::class);
         $this->app->bind(PaymentRepositoryInterface::class, PaymentEloquentRepository::class);
         $this->app->bind(\Core\App\Billing\Payment\ExportPaymentToODataCommand::class,
             static fn() => throw new \Core\Exceptions\ValidationException([], 'Экспорт по старым транзакциям отключён'));

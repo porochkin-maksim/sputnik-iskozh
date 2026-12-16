@@ -38,6 +38,76 @@ class AllocationFlowTest extends FeatureTestCase
         $this->account = Account::factory()->create();
     }
 
+    public function test_cash_rounding_and_cancellation(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 1234.57);
+        $recalc = app(RecalcClaimsPaidCommand::class);
+        $recalc->execute($invoice->id, false);
+        $this->assertSame(1234.57, (float) $invoice->refresh()->cost);
+        $payment = app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class)
+            ->execute($this->account->id, 1235, [], $user->id, $invoice->id, 123457);
+        $recalc->execute($invoice->id);
+        $this->assertSame(1234.57, (float) $claim->refresh()->cost);
+        $this->assertSame(1235.0, $this->paidOf($claim));
+        $this->assertSame(1235.0, (float) $invoice->refresh()->cost);
+        $this->assertSame(0.0, $this->balance());
+        $this->assertDatabaseHas('billing_events', ['kind' => 'cash_rounding', 'amount' => 0.43, 'actor_id' => $user->id]);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+        app(ReverseAllocationCommand::class)->forClaim($claim->id, $user->id);
+        app(\Core\App\Billing\Payment\RecordPaymentDebitCommand::class)
+            ->execute($payment, 'cancellation', 1235, 'cash-1', 'Ошибка', $user->id);
+        $this->assertSame(1234.57, (float) $invoice->refresh()->cost);
+        $this->assertSame(0.0, (float) $claim->refresh()->cash_rounding);
+        $this->assertSame(0.0, $this->balance());
+        $this->assertDatabaseHas('billing_events', ['kind' => 'rounding_reversal', 'amount' => -0.43]);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
+    public function test_cash_rounding_after_balance_and_stale_preview(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 1234.57);
+        $other = $this->makeClaim($invoice, 10);
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id, false);
+        $this->makePayment(100.20);
+        $cash = app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class);
+        try {
+            $cash->execute($this->account->id, 1144, [], $user->id, $invoice->id, 114438);
+            $this->fail('Устаревший расчёт принят');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('payments', 1);
+        }
+        $cash->execute($this->account->id, 1144, [], $user->id, $invoice->id, 114437);
+        $this->assertSame(1234.20, $this->paidOf($claim));
+        $this->assertSame(10.0, $this->paidOf($other));
+        $this->assertSame(-0.37, (float) $invoice->refresh()->rounding);
+        $this->assertSame(0.0, $this->balance());
+    }
+
+    public function test_legacy_rounding_is_preserved_and_not_charged_twice(): void
+    {
+        $user = \App\Models\User::factory()->create();
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 10.50);
+        $invoice->update(['cost' => 11, 'rounding' => 0.50]);
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id, false);
+        $service = app(\Core\Domains\Billing\Invoice\InvoiceService::class);
+        $this->assertSame(10.50, $service->getById($invoice->id)->getDelta());
+        $cash = app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class);
+        $cash->execute($this->account->id, 11, [], $user->id, $invoice->id, 1050);
+        $this->assertSame(11.0, $this->paidOf($claim));
+        $this->assertSame(0.0, $service->getById($invoice->id)->getDelta());
+        try {
+            $cash->execute($this->account->id, 11, [], $user->id, $invoice->id, 1050);
+            $this->fail('Повторное округление принято');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('payments', 1);
+        }
+    }
+
     public function test_missing_kopeck_rolls_back_all_writes(): void
     {
         $claim = $this->makeClaim($this->makeInvoice(), 2.0);

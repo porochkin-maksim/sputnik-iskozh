@@ -63,13 +63,29 @@
                             {{ formatAmount(debt - amountToPay) }}
                         </span>
                     </div>
+                    <label v-if="canRound" class="d-flex gap-2 align-items-center my-2">
+                        <input v-model="roundCash" type="checkbox" :disabled="pending">
+                        Округлить до рубля и полностью погасить счёт
+                    </label>
+                    <template v-if="roundCash">
+                        <div class="treasury-modal__balance-row">
+                            <span>До округления</span><span>{{ formatAmount(amountToPay) }}</span>
+                        </div>
+                        <div class="treasury-modal__balance-row">
+                            <span>Округление</span>
+                            <span>{{ difference > 0 ? '+' : '' }}{{ formatAmount(difference) }}</span>
+                        </div>
+                        <div class="treasury-modal__balance-row">
+                            <span>Итого по счёту</span><span>{{ formatAmount(invoice.cost + difference) }}</span>
+                        </div>
+                    </template>
                     <div class="treasury-modal__balance-row treasury-modal__balance-row--total">
                         <span class="treasury-modal__balance-label">К оплате</span>
-                        <span class="treasury-modal__balance-value fw-bold">{{ formatAmount(amountToPay) }}</span>
+                        <span class="treasury-modal__balance-value fw-bold">{{ formatAmount(roundCash ? rounded : amountToPay) }}</span>
                     </div>
                 </div>
 
-                <div class="treasury-modal__amount">
+                <div v-if="!roundCash" class="treasury-modal__amount">
                     <div class="treasury-modal__amount-display">
                         <span class="treasury-modal__amount-currency">₽</span>
                         <span class="treasury-modal__amount-value">{{ displayAmount }}</span>
@@ -86,7 +102,7 @@
                     </div>
                 </div>
 
-                <div class="treasury-keypad">
+                <div v-if="!roundCash" class="treasury-keypad">
                     <div class="treasury-keypad__row">
                         <button class="treasury-keypad__key" @click="appendDigit(1)">1</button>
                         <button class="treasury-keypad__key" @click="appendDigit(2)">2</button>
@@ -114,7 +130,7 @@
                     </div>
                 </div>
 
-                <div v-if="unpaidClaims.length > 0" class="treasury-allocation">
+                <div v-if="!roundCash && unpaidClaims.length > 0" class="treasury-allocation">
                     <div class="treasury-allocation__header">Распределение платежа</div>
                     <div class="treasury-allocation__total">
                         Распределено: <strong>{{ formatAmount(totalAllocated) }}</strong>
@@ -160,9 +176,10 @@
                     </div>
                 </div>
 
+                <div v-if="errorMessage" role="alert" class="alert alert-danger">{{ errorMessage }}</div>
                 <button
                     class="treasury-modal__btn treasury-modal__btn--pay"
-                    :disabled="totalAvailable <= 0 || totalAllocated > totalAvailable"
+                    :disabled="pending || (roundCash ? !canRound : totalAvailable <= 0 || Math.round(totalAllocated * 100) > Math.round(totalAvailable * 100))"
                     @click="submitPayment"
                 >
                     Принять платёж
@@ -218,6 +235,14 @@ const amountToPay = computed(() => {
     }
     return props.debt;
 });
+
+const roundCash = ref(false);
+const errorMessage = ref('');
+const cashCents = computed(() => Math.round(amountToPay.value * 100));
+const rounded = computed(() => Math.round(cashCents.value / 100));
+const difference = computed(() => (rounded.value * 100 - cashCents.value) / 100);
+const canRound = computed(() => Boolean(props.invoice?.id) && !props.invoice.cashRounded
+    && rounded.value > 0 && difference.value !== 0 && Math.round(amount.value * 100) === cashCents.value);
 
 const statusAlertClass = computed(() => {
     if (isPaid.value) {
@@ -333,6 +358,8 @@ function addAmount (value) {
 
 watch(() => props.visible, (val) => {
     if (val) {
+        roundCash.value = false;
+        errorMessage.value = '';
         amount.value        = Math.max(0, amountToPay.value);
         success.value       = false;
         allocationMap.value = {};
@@ -397,26 +424,28 @@ async function submitPayment () {
         return;
     }
     pending.value = true;
+    errorMessage.value = '';
 
     const allocations = Object.entries(allocationMap.value)
         .filter(([, v]) => v.checked && v.amount > 0)
         .map(([claimId, v]) => ({ claim_id: parseInt(claimId), amount: v.amount }));
 
-    const payAmount = Math.round(amount.value * 100) / 100;
+    const payAmount = roundCash.value ? rounded.value : Math.round(amount.value * 100) / 100;
 
     try {
         const { ApiTreasuryPay } = await import('@api');
         await ApiTreasuryPay({}, {
             account_id: props.accountId,
             amount    : payAmount,
-            allocations,
+            allocations: roundCash.value ? [] : allocations,
+            ...(roundCash.value ? { round_invoice_id: props.invoice.id, cash_cents: cashCents.value } : {}),
         });
         paidAmount.value = payAmount;
         success.value    = true;
         emit('paid');
     }
-    catch {
-        // handled by the modal staying open
+    catch (error) {
+        errorMessage.value = error.response?.data?.message ?? 'Не удалось подтвердить платёж. Проверьте состояние счёта.'
     }
     finally {
         pending.value = false;
@@ -424,6 +453,9 @@ async function submitPayment () {
 }
 
 function close () {
+    if (pending.value) {
+        return;
+    }
     amount.value        = 0;
     success.value       = false;
     paidAmount.value    = 0;

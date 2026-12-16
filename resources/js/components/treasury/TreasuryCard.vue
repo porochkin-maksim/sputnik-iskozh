@@ -26,6 +26,7 @@
                         <div class="treasury-invoice__amount">
                             <span class="treasury-invoice__amount-label">Начислено</span>
                             <span class="treasury-invoice__amount-value">{{ formatBalance(inv.cost) }}</span>
+                            <small v-if="inv.cashRounded">Округление {{ formatBalance(inv.rounding) }}</small>
                         </div>
                         <div class="treasury-invoice__amount">
                             <span class="treasury-invoice__amount-label">Оплачено</span>

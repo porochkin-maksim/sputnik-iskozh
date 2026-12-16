@@ -45,7 +45,7 @@ readonly class AllocateCommand
                 throw new ValidationException([], 'Период закрыт, редактирование невозможно');
             }
 
-            $remaining = Kopecks::from((float) $claim->getCost()) - Kopecks::from($this->allocationService->getPaid($claim));
+            $remaining = Kopecks::from((float) $claim->getPayable()) - Kopecks::from($this->allocationService->getPaid($claim));
             if (Kopecks::from($amount) > $remaining) {
                 throw new ValidationException([], 'Сумма оплаты превышает остаток по услуге');
             }

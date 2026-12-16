@@ -13,11 +13,11 @@ class DebtChains extends Command
     public function handle(): int
     {
         $rows = DB::select('WITH RECURSIVE chain AS (
-            SELECT id root_id,id,invoice_id,cost,paid,cost initial_cost,CAST(paid AS DECIMAL(32,2)) total_paid,
+            SELECT id root_id,id,invoice_id,cost+cash_rounding cost,paid,CAST(cost+cash_rounding AS DECIMAL(32,2)) initial_cost,CAST(paid AS DECIMAL(32,2)) total_paid,
                    CAST(0 AS DECIMAL(32,2)) deviation,0 depth
             FROM claims WHERE original_claim_id IS NULL
             UNION ALL
-            SELECT p.root_id,c.id,c.invoice_id,c.cost,c.paid,p.initial_cost,p.total_paid+c.paid,
+            SELECT p.root_id,c.id,c.invoice_id,c.cost+c.cash_rounding,c.paid,p.initial_cost+c.cash_rounding,p.total_paid+c.paid,
                    c.cost-(p.cost-p.paid),p.depth+1
             FROM chain p JOIN claims c ON c.original_claim_id=p.id
         )

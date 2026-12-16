@@ -67,6 +67,9 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
                 return false;
             }
             self::assertOpen($claim->invoice_id, $claim);
+            if ((float) $claim->cash_rounding !== 0.0) {
+                throw new \Core\Exceptions\ValidationException([], 'Сначала отмените округление кассового платежа');
+            }
             \App\Models\Billing\Allocation::query()->where('claim_id', $id)->whereNotNull('reversed_at')
                 ->update(['claim_id' => null]);
 
@@ -92,9 +95,14 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
         /** @var Claim|null $model */
         $model = $claim->getId() ? Claim::query()->lockForUpdate()->findOrFail($claim->getId()) : null;
         self::assertOpen($claim->getInvoiceId(), $model);
+        if ($model && ((float) $model->cash_rounding !== $claim->getCashRounding()
+            || ($claim->getCashRounding() !== 0.0 && $claim->getPayable() < 0))) {
+            throw new \Core\Exceptions\ValidationException([], 'Проверьте кассовое округление начисления');
+        }
         /** @var Claim $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($claim, $model);
         $model->save();
+        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
 
         return $this->mapper->makeEntityFromRepositoryData($model);
     }

@@ -32,6 +32,7 @@ readonly class InvoicePaymentRelationAssembler
             ->setCost($data->{InvoiceModel::COST})
             ->setDebt($data->{InvoiceModel::DEBT})
             ->setRounding($data->{InvoiceModel::ROUNDING})
+            ->setRoundingPaymentId($data->rounding_payment_id ?? null)
             ->setType(InvoiceTypeEnum::tryFrom($data->{InvoiceModel::TYPE}))
             ->setName($data->{InvoiceModel::NAME})
             ->setComment($data->{InvoiceModel::COMMENT})

@@ -31,6 +31,26 @@ class InvoiceEntity
     private ?ServiceEntity     $service   = null;
     private ?bool              $isLocked  = false;
 
+    private ?int $roundingPaymentId = null;
+
+    public function setRoundingPaymentId(?int $id): static
+    {
+        $this->roundingPaymentId = $id;
+
+        return $this;
+    }
+
+    public function getRoundingPaymentId(): ?int
+    {
+        return $this->roundingPaymentId;
+    }
+
+    /** Старое автоматическое округление не участвовало в погашении начислений. */
+    public function getPayable(): float
+    {
+        return \Core\Domains\Billing\Kopecks::round($this->getCost() - ($this->roundingPaymentId ? 0 : $this->getRounding()));
+    }
+
     public function getId(): ?int
     {
         return $this->id;
@@ -165,7 +185,7 @@ class InvoiceEntity
 
     public function getDelta(): ?float
     {
-        return $this->getCost() - $this->getRounding() - $this->getPaid();
+        return \Core\Domains\Billing\Kopecks::round($this->getPayable() - $this->getPaid());
     }
 
     public function getClaims(): ?ClaimCollection
@@ -242,7 +262,7 @@ class InvoiceEntity
 
     public function isPaid(): bool
     {
-        return $this->getCost() - $this->getRounding() === $this->getPaid();
+        return $this->getPayable() === $this->getPaid();
     }
 
     public function isLocked(): bool

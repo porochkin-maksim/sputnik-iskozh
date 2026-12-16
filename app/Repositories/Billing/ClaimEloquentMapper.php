@@ -48,6 +48,7 @@ readonly class ClaimEloquentMapper implements RepositoryDataMapperInterface
             ->setTariff($data->{Claim::TARIFF})
             ->setPaid((float) ($data->{Claim::PAID} ?? 0))
             ->setCost($data->{Claim::COST})
+            ->setCashRounding((float) ($data->cash_rounding ?? 0))
             ->setQuantity($data->{Claim::QUANTITY})
             ->setIsLocked($data->{Claim::IS_LOCKED})
             ->setCreatedAt($data->{Claim::CREATED_AT})

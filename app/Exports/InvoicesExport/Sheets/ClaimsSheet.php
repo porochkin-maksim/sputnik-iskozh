@@ -31,7 +31,7 @@ class ClaimsSheet extends BaseExportSheet
                 $service = $claim->getService();
                 $name    = $service?->getName() ?: $service?->getType()?->name();
                 $delta   = $claim->getCost() !== null && $claim->getPaid() !== null
-                    ? $claim->getCost() - $claim->getPaid()
+                    ? $claim->getDelta()
                     : null;
 
                 $rows[] = [

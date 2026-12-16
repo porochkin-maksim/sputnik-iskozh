@@ -80,7 +80,7 @@ class DetailSheet extends BaseExportSheet
     {
         $name    = $claim->getName() ?: $claim->getService()?->getName() ?: $claim->getService()?->getType()?->name();
         $delta   = $claim->getCost() !== null && $claim->getPaid() !== null
-            ? $claim->getCost() - $claim->getPaid()
+            ? $claim->getDelta()
             : null;
 
         $sheet->setCellValue([4, $this->row], '  ' . $name);

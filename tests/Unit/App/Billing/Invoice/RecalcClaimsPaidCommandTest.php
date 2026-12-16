@@ -150,8 +150,8 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->assertNotNull($savedClaims);
         $this->assertSame(1234.56, $savedClaims->first()->getCost());
         $this->assertNotNull($savedInvoice);
-        $this->assertSame(1235.0, $savedInvoice->getCost());
-        $this->assertEqualsWithDelta(0.44, $savedInvoice->getRounding(), 0.0001);
+        $this->assertSame(1234.56, $savedInvoice->getCost());
+        $this->assertEqualsWithDelta(0.0, $savedInvoice->getRounding(), 0.0001);
     }
 
     public function test_execute_releases_excess_when_tariff_decreases(): void
@@ -242,7 +242,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->assertSame(0.0, $savedClaims->first()->getPaid());
     }
 
-    public function test_execute_calculates_debt_proportional_to_rounded_cost(): void
+    public function test_execute_keeps_exact_debt(): void
     {
         $invoice = (new InvoiceEntity)->setId(1)->setAccountId(10);
         $debtSvc = (new ServiceEntity)->setType(ServiceTypeEnum::DEBT);
@@ -274,16 +274,16 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->invoiceService->expects($this->once())
             ->method('save')
             ->willReturnCallback(function (InvoiceEntity $i) {
-                $this->assertSame(301.0, $i->getCost());
-                $this->assertEqualsWithDelta(0.25, $i->getRounding(), 0.0001);
-                $this->assertEqualsWithDelta(100.58, $i->getDebt(), 0.01);
+                $this->assertSame(300.75, $i->getCost());
+                $this->assertEqualsWithDelta(0.0, $i->getRounding(), 0.0001);
+                $this->assertEqualsWithDelta(100.50, $i->getDebt(), 0.01);
                 return $i;
             });
 
         $this->command->execute(1);
     }
 
-    public function test_execute_rounds_down_when_cents_below_50(): void
+    public function test_execute_keeps_cost_when_cents_below_50(): void
     {
         $invoice = (new InvoiceEntity)->setId(1)->setAccountId(10);
         $service = (new ServiceEntity)->setType(ServiceTypeEnum::OTHER);
@@ -312,15 +312,15 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->invoiceService->expects($this->once())
             ->method('save')
             ->willReturnCallback(function (InvoiceEntity $i) {
-                $this->assertSame(100.0, $i->getCost());
-                $this->assertEqualsWithDelta(-0.20, $i->getRounding(), 0.0001);
+                $this->assertSame(100.20, $i->getCost());
+                $this->assertEqualsWithDelta(0.0, $i->getRounding(), 0.0001);
                 return $i;
             });
 
         $this->command->execute(1);
     }
 
-    public function test_execute_rounds_up_when_cents_at_50(): void
+    public function test_execute_keeps_cost_when_cents_at_50(): void
     {
         $invoice = (new InvoiceEntity)->setId(1)->setAccountId(10);
         $service = (new ServiceEntity)->setType(ServiceTypeEnum::OTHER);
@@ -349,8 +349,8 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->invoiceService->expects($this->once())
             ->method('save')
             ->willReturnCallback(function (InvoiceEntity $i) {
-                $this->assertSame(101.0, $i->getCost());
-                $this->assertSame(0.50, $i->getRounding());
+                $this->assertSame(100.50, $i->getCost());
+                $this->assertSame(0.0, $i->getRounding());
                 return $i;
             });
 

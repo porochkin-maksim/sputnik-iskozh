@@ -22,6 +22,7 @@ readonly class PaymentHistoryResource extends AbstractResource
             'id'            => $this->payment->getId(),
             'date'          => $this->formatDateTimeForRender($this->payment->getCreatedAt()),
             'cost'          => $this->payment->getCost(),
+            'cashRounding'  => ($this->payment->getData()['rounding_cents'] ?? 0) / 100,
             'name'          => $this->payment->getName(),
             'invoiceName'   => $invoice?->getName(),
             'periodName'    => $period?->getName(),

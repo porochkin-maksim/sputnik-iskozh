@@ -296,7 +296,7 @@ class PaymentManageController extends Controller
         $totalClaimsCost = 0;
         $claims          = $invoice->getClaims() ? : [];
         foreach ($claims as $claim) {
-            $claimCost = $claim->getCost() - ($claim->getPaid() ?? 0);
+            $claimCost = $claim->getPayable() - ($claim->getPaid() ?? 0);
             if ($claimCost > 0) {
                 $totalClaimsCost += $claimCost;
             }

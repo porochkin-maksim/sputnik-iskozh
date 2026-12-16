@@ -147,6 +147,13 @@ $blank = '_________';
             @endforeach
         @endif
         @if($invoice)
+            @if($invoice->getRoundingPaymentId())
+                <tr>
+                    <th class="text-end" colspan="3">Округление наличных</th>
+                    <td class="text-end text-nowrap">{{ number_format($invoice->getRounding(), 2) }}</td>
+                    <td colspan="2"></td>
+                </tr>
+            @endif
             <tr>
                 <th class="text-end" colspan="3">Итого</th>
                 <td class="text-end text-nowrap">{{ number_format($invoice->getCost(), 2) }}</td>
