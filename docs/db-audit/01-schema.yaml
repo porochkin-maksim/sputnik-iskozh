@@ -1,0 +1,4935 @@
+meta:
+  source: information_schema (live DB)
+  schema: Laravel
+  db_version: 8.0.32
+  generated_by: docs/db-audit stage 2
+  note: Фактическая схема БД из information_schema + маппинг на модели/миграции по коду. Миграции не выполнялись; расхождения
+    миграции/БД — в 06-observations.md.
+  tables_count: 39
+  views_count: 0
+  triggers_count: 0
+  routines_count: 0
+  events_count: 0
+tables:
+  account_to_user:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 194
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: account
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: fraction
+      type: double
+      nullable: false
+      default: '1'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 22
+    - name: ownerDate
+      type: date
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - account
+      - user
+    indexes:
+    - name: account_to_user_user_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - user
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - account
+      - user
+    foreign_keys:
+    - name: account_to_user_account_foreign
+      columns:
+      - account
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    - name: account_to_user_user_foreign
+      columns:
+      - user
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: Account/User
+    model: app/Models/Account/AccountToUser.php
+    migrations:
+    - 2024_06_11_151044_create_accounts_table.php
+    - 2025_08_25_072226_alter_accout_to_user_table_add_pivots.php
+    - 2025_08_25_072226_alter_accout_to_user_table_add_pivots2.php
+  accounts:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 519
+    data_length_bytes: 65536
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: sort_value
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: number
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: size
+      type: int
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: balance
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: is_verified
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: primary_user_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: is_invoicing
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: deleted_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: accounts_number_unique
+      unique: true
+      type: BTREE
+      columns:
+      - number
+    - name: accounts_sort_value_index
+      unique: false
+      type: BTREE
+      columns:
+      - sort_value
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Account
+    model: app/Models/Account/Account.php
+    migrations:
+    - 2024_06_11_151044_create_accounts_table.php
+    - 2024_06_17_172839_alter_accounts_table.php
+    - 2025_02_22_174810_create_invoices_table.php
+    - 2025_02_22_175319_create_payments_table.php
+    - 2025_03_01_090002_alter_accounts_table.php
+    - 2025_03_14_205633_create_counters_table.php
+    - 2025_04_17_000000_rename_is_member_to_is_invoicing_in_accounts_table.php
+    - 2025_04_17_121854_alter_table_accounts_rename_is_manager_to_sort_value.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_11_13_000001_create_billing_allocations_table.php
+  acquiring:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 98304
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: invoice_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: payment_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: provider
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: status
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: amount
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: data
+      type: json
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: acquiring_account_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: acquiring_invoice_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - invoice_id
+    - name: acquiring_invoice_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - invoice_id
+    - name: acquiring_payment_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - payment_id
+    - name: acquiring_status_index
+      unique: false
+      type: BTREE
+      columns:
+      - status
+    - name: acquiring_user_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - user_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: acquiring_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: RESTRICT
+    - name: acquiring_invoice_id_foreign
+      columns:
+      - invoice_id
+      references_table: invoices
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: RESTRICT
+    - name: acquiring_payment_id_foreign
+      columns:
+      - payment_id
+      references_table: payments
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: RESTRICT
+    - name: acquiring_user_id_foreign
+      columns:
+      - user_id
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: RESTRICT
+    domain_guess: Billing
+    model: app/Models/Billing/Acquiring.php
+    migrations:
+    - 2025_11_02_191816_create_acquiring_table.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_05_31_000003_add_missing_indexes.php
+  billing_allocations:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 114688
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: payment_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: claim_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: claim_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: service_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: amount
+      type: decimal(20,2)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: source_transaction_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: created_by
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: reversed_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: reversed_by
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: billing_allocations_account_active_idx
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+      - reversed_at
+    - name: billing_allocations_claim_active_idx
+      unique: false
+      type: BTREE
+      columns:
+      - claim_id
+      - reversed_at
+    - name: billing_allocations_created_by_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - created_by
+    - name: billing_allocations_payment_active_idx
+      unique: false
+      type: BTREE
+      columns:
+      - payment_id
+      - reversed_at
+    - name: billing_allocations_reversed_by_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - reversed_by
+    - name: billing_allocations_service_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - service_id
+    - name: billing_allocations_source_transaction_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - source_transaction_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: billing_allocations_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    - name: billing_allocations_claim_id_foreign
+      columns:
+      - claim_id
+      references_table: claims
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: billing_allocations_created_by_foreign
+      columns:
+      - created_by
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: billing_allocations_payment_id_foreign
+      columns:
+      - payment_id
+      references_table: payments
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: billing_allocations_reversed_by_foreign
+      columns:
+      - reversed_by
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: billing_allocations_service_id_foreign
+      columns:
+      - service_id
+      references_table: services
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: Billing
+    model: app/Models/Billing/Allocation.php
+    migrations:
+    - 2026_11_13_000001_create_billing_allocations_table.php
+    - 2026_11_14_000001_add_indexes_to_billing_allocations_table.php
+    - 2026_11_14_000002_replace_type_with_service_id_in_billing_allocations_table.php
+    - 2026_11_14_000004_drop_is_locked_from_billing_allocations_table.php
+  claim_to_objects:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 65536
+    columns:
+    - name: claim_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: reference_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns: []
+    indexes:
+    - name: claim_to_objects_type_reference_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+      - reference_id
+    - name: referenceIdIndex
+      unique: false
+      type: BTREE
+      columns:
+      - reference_id
+    - name: transaction_to_objects_transaction_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - claim_id
+    - name: typeIndex
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    foreign_keys:
+    - name: claim_to_objects_claim_id_foreign
+      columns:
+      - claim_id
+      references_table: claims
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    - name: transaction_to_objects_transaction_id_foreign
+      columns:
+      - claim_id
+      references_table: claims
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: Billing
+    model: app/Models/Billing/ClaimToObject.php
+    migrations:
+    - 2025_04_05_000000_rename_transactions_to_claims.php
+    - 2026_05_12_000000_fix_claim_to_objects_foreign_key.php
+    - 2026_05_31_000003_add_missing_indexes.php
+  claims:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 9142
+    data_length_bytes: 1589248
+    index_length_bytes: 1048576
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: invoice_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: service_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: original_service_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: original_claim_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: tariff
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: paid
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: quantity
+      type: decimal(20,2)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: is_locked
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: claims_original_claim_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - original_claim_id
+    - name: claims_original_service_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - original_service_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: transactions_invoice_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - invoice_id
+    - name: transactions_service_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - service_id
+    foreign_keys:
+    - name: claims_original_claim_id_foreign
+      columns:
+      - original_claim_id
+      references_table: claims
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: claims_original_service_id_foreign
+      columns:
+      - original_service_id
+      references_table: services
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: transactions_invoice_id_foreign
+      columns:
+      - invoice_id
+      references_table: invoices
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    - name: transactions_service_id_foreign
+      columns:
+      - service_id
+      references_table: services
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: Billing
+    model: app/Models/Billing/Claim.php
+    migrations:
+    - 2025_04_05_000000_rename_transactions_to_claims.php
+    - 2026_05_12_000000_fix_claim_to_objects_foreign_key.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_06_09_000001_add_quantity_to_claims_table.php
+    - 2026_06_09_000002_fill_claims_quantity_for_membership.php
+    - 2026_06_16_000002_add_original_service_id_to_claims_table.php
+    - 2026_06_26_000002_add_original_claim_id_to_claims_table.php
+    - 2026_08_29_000002_add_is_locked_to_billing_tables.php
+    - 2026_11_13_000001_create_billing_allocations_table.php
+    - 2026_11_14_000003_fix_original_service_of_debt_claims.php
+    - 2026_11_14_000004_drop_is_locked_from_billing_allocations_table.php
+  counter_history:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 380
+    data_length_bytes: 65536
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: counter_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: previous_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: value
+      type: double(8,2)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 8
+      numeric_scale: 2
+    - name: previous_value
+      type: double(8,2)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 8
+      numeric_scale: 2
+    - name: date
+      type: date
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: is_verified
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: counter_history_counter_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - counter_id
+    - name: counter_history_previous_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - previous_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: counter_history_counter_id_foreign
+      columns:
+      - counter_id
+      references_table: counters
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: CounterHistory
+    model: app/Models/Counter/CounterHistory.php
+    migrations:
+    - 2025_03_14_205633_create_counters_table.php
+    - 2025_03_20_214149_alter_counter_history_table.php
+    - 2025_04_11_072643_alter_counter_history_table_add_soft_deletes.php
+    - 2025_04_18_112732_alter_counter_history_table_add_pervious_value_column.php
+    - 2026_03_27_100606_remove_counter_history_soft_deletes.php
+  counters:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 129
+    data_length_bytes: 16384
+    index_length_bytes: 65536
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: tinyint
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: number
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: is_invoicing
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: increment
+      type: int unsigned
+      nullable: true
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: expire_at
+      type: datetime
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: deleted_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: counters_account_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: counters_expire_at_index
+      unique: false
+      type: BTREE
+      columns:
+      - expire_at
+    - name: counters_number_unique
+      unique: true
+      type: BTREE
+      columns:
+      - number
+    - name: counters_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: counters_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: Counter
+    model: app/Models/Counter/Counter.php
+    migrations:
+    - 2025_03_14_205633_create_counters_table.php
+    - 2025_04_06_000001_add_increment_to_counters_table.php
+    - 2026_02_28_074154_alter_counters_table_add_passport_info.php
+  ex_data:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 739
+    data_length_bytes: 131072
+    index_length_bytes: 81920
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: reference_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: data
+      type: json
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: ex_data_reference_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - reference_id
+    - name: ex_data_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    - name: ex_data_type_reference_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - type
+      - reference_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra/ExData
+    model: app/Models/Infra/ExData.php
+    migrations:
+    - 2025_04_08_213739_create_ex_data_table.php
+  failed_jobs:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: uuid
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: connection
+      type: text
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: queue
+      type: text
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: payload
+      type: longtext
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: exception
+      type: longtext
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: failed_at
+      type: timestamp
+      nullable: false
+      default: CURRENT_TIMESTAMP
+      key: null
+      extra: DEFAULT_GENERATED
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: failed_jobs_uuid_unique
+      unique: true
+      type: BTREE
+      columns:
+      - uuid
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra/Laravel
+    model: null
+    migrations:
+    - 2019_08_19_000000_create_failed_jobs_table.php
+  file_folders:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 23
+    data_length_bytes: 16384
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: parent_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: uid
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: file_folders_parent_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - parent_id
+    - name: file_folders_uid_unique
+      unique: true
+      type: BTREE
+      columns:
+      - uid
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Folders
+    model: app/Models/File/FolderModel.php
+    migrations:
+    - 2024_07_13_062632_create_folders_table.php
+  files:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 348
+    data_length_bytes: 81920
+    index_length_bytes: 49152
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: smallint
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 5
+      numeric_scale: 0
+    - name: related_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: order
+      type: int
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: ext
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: path
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: files_name_fulltext
+      unique: false
+      type: FULLTEXT
+      columns:
+      - name
+    - name: files_related_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - related_id
+    - name: files_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Files
+    model: app/Models/Files/FileModel.php
+    migrations:
+    - 2024_05_23_163602_create_files_table.php
+    - 2024_06_20_184617_alter_files_table.php
+    - 2024_07_13_114117_alter_files_table.php
+    - 2024_11_02_182022_alter_files_table_for_fulltext_search.php
+    - 2026_06_20_000001_merge_parent_id_into_related_id.php
+  history_changes:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 15936
+    data_length_bytes: 3686400
+    index_length_bytes: 3129344
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: smallint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 5
+      numeric_scale: 0
+    - name: reference_type
+      type: smallint
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 5
+      numeric_scale: 0
+    - name: user_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: primary_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: reference_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: description
+      type: json
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: history_changes_primary_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - primary_id
+    - name: history_changes_reference_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - reference_id
+    - name: history_changes_reference_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - reference_type
+    - name: history_changes_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    - name: history_changes_user_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - user_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: HistoryChanges
+    model: app/Models/Infra/HistoryChanges.php
+    migrations:
+    - 2025_02_21_092050_create_history_changes_table.php
+  invoices:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 1556
+    data_length_bytes: 180224
+    index_length_bytes: 278528
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: period_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: service_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: smallint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 5
+      numeric_scale: 0
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: paid
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: debt
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: rounding
+      type: decimal(8,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 8
+      numeric_scale: 2
+    - name: name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: comment
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: is_locked
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: invoices_account_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: invoices_period_account_type_service_index
+      unique: false
+      type: BTREE
+      columns:
+      - period_id
+      - account_id
+      - type
+      - service_id
+    - name: invoices_period_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - period_id
+    - name: invoices_service_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - service_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: invoices_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    - name: invoices_period_id_foreign
+      columns:
+      - period_id
+      references_table: periods
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    - name: invoices_service_id_foreign
+      columns:
+      - service_id
+      references_table: services
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    domain_guess: Billing
+    model: app/Models/Billing/Invoice.php
+    migrations:
+    - 2025_02_22_174810_create_invoices_table.php
+    - 2025_02_22_175319_create_payments_table.php
+    - 2025_02_22_175617_create_transactions_table.php
+    - 2025_04_16_122911_fill_periods_services_with_new_types.php
+    - 2025_07_24_100245_alter_invoices_table_add_name_column.php
+    - 2025_11_02_191816_create_acquiring_table.php
+    - 2026_03_23_074247_alter_invoices_table_add_advance_debt_columns.php
+    - 2026_05_31_000001_add_service_id_to_invoices_table.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_06_16_000001_fill_payment_account_id.php
+    - 2026_06_16_000003_add_rounding_to_invoices_table.php
+    - 2026_06_24_000001_drop_advance_column_from_invoices_table.php
+    - 2026_06_26_000002_add_original_claim_id_to_claims_table.php
+    - 2026_08_29_000002_add_is_locked_to_billing_tables.php
+  jobs:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: queue
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: payload
+      type: longtext
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: attempts
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: reserved_at
+      type: int unsigned
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: available_at
+      type: int unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: created_at
+      type: int unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: jobs_queue_index
+      unique: false
+      type: BTREE
+      columns:
+      - queue
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra/Laravel
+    model: null
+    migrations:
+    - 2024_02_04_151406_create_jobs_table.php
+  locks:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: expire_at
+      type: datetime
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: locks_name_unique
+      unique: true
+      type: BTREE
+      columns:
+      - name
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra
+    model: app/Models/Infra/Lock.php
+    migrations:
+    - 2026_03_24_104615_create_locks_table.php
+    - 2026_11_13_000001_add_unique_name_to_locks_table.php
+  migrations:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 89
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: id
+      type: int unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: migration
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: batch
+      type: int
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra/Laravel
+    model: null
+    migrations: []
+  news:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 42
+    data_length_bytes: 475136
+    index_length_bytes: 49152
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: category
+      type: int
+      nullable: false
+      default: '0'
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: is_lock
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: title
+      type: text
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: description
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: article
+      type: longtext
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: published_at
+      type: datetime
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: news_article_fulltext
+      unique: false
+      type: FULLTEXT
+      columns:
+      - article
+    - name: news_category_index
+      unique: false
+      type: BTREE
+      columns:
+      - category
+    - name: news_is_lock_index
+      unique: false
+      type: BTREE
+      columns:
+      - is_lock
+    - name: news_title_description_article_fulltext
+      unique: false
+      type: FULLTEXT
+      columns:
+      - title
+      - description
+      - article
+    - name: news_title_fulltext
+      unique: false
+      type: FULLTEXT
+      columns:
+      - title
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: News
+    model: app/Models/News.php
+    migrations:
+    - 2024_06_07_133541_create_news_table.php
+    - 2024_07_15_091805_alter_news_table.php
+    - 2024_11_02_083827_alter_news_table_for_fulltext_search.php
+    - 2024_11_02_182022_alter_files_table_for_fulltext_search.php
+  options:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 3
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: data
+      type: json
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Option
+    model: app/Models/Infra/Option.php
+    migrations:
+    - 2024_06_17_210701_create_options_table.php
+    - 2025_04_05_143000_modify_options_table_data_to_json.php
+  password_reset_tokens:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 2
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: email
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: token
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - email
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - email
+    foreign_keys: null
+    domain_guess: Auth/Infra
+    model: null
+    migrations:
+    - 2014_10_12_100000_create_password_reset_tokens_table.php
+  password_resets:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: email
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: token
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns: []
+    indexes:
+    - name: password_resets_email_index
+      unique: false
+      type: BTREE
+      columns:
+      - email
+    foreign_keys: null
+    domain_guess: Auth/Infra(legacy)
+    model: null
+    migrations:
+    - 2014_10_12_100000_create_password_resets_table.php
+  payment_odata_documents:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 65536
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: payment_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: transaction_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: direction
+      type: varchar(16)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: basis
+      type: varchar(32)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_ref_key
+      type: varchar(36)
+      nullable: true
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_number
+      type: varchar(32)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_status
+      type: tinyint unsigned
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: odata_error
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: exported_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: exported_by
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: payment_odata_documents_exported_by_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - exported_by
+    - name: payment_odata_documents_odata_ref_key_unique
+      unique: true
+      type: BTREE
+      columns:
+      - odata_ref_key
+    - name: payment_odata_documents_payment_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - payment_id
+    - name: payment_odata_documents_transaction_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - transaction_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: payment_odata_documents_exported_by_foreign
+      columns:
+      - exported_by
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: payment_odata_documents_payment_id_foreign
+      columns:
+      - payment_id
+      references_table: payments
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    - name: payment_odata_documents_transaction_id_foreign
+      columns:
+      - transaction_id
+      references_table: payment_transactions
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    domain_guess: Billing
+    model: app/Models/Billing/PaymentOdataDocument.php
+    migrations:
+    - 2026_08_23_000002_create_payment_odata_documents_table.php
+    - 2026_08_30_000001_fix_payment_odata_documents_links.php
+  payment_transactions:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 4155
+    data_length_bytes: 278528
+    index_length_bytes: 311296
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: payment_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: claim_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: type
+      type: tinyint unsigned
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: is_locked
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: payment_transactions_claim_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - claim_id
+    - name: payment_transactions_payment_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - payment_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: payment_transactions_claim_id_foreign
+      columns:
+      - claim_id
+      references_table: claims
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: payment_transactions_payment_id_foreign
+      columns:
+      - payment_id
+      references_table: payments
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: Billing
+    model: app/Models/Billing/Transaction.php
+    migrations:
+    - 2026_06_15_000001_create_payment_transactions_table.php
+    - 2026_08_23_000001_add_type_to_payment_transactions.php
+    - 2026_08_29_000002_add_is_locked_to_billing_tables.php
+    - 2026_08_30_000001_fix_payment_odata_documents_links.php
+  payments:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 1192
+    data_length_bytes: 147456
+    index_length_bytes: 262144
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: invoice_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: moderated
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: verified
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: comment
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: data
+      type: json
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: paid_at
+      type: date
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: is_locked
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: payments_account_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: payments_account_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: payments_invoice_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - invoice_id
+    - name: payments_invoice_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - invoice_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: payments_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    - name: payments_invoice_id_foreign
+      columns:
+      - invoice_id
+      references_table: invoices
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: Billing
+    model: app/Models/Billing/Payment.php
+    migrations:
+    - 2025_02_22_175319_create_payments_table.php
+    - 2025_03_26_071443_alter_payments_table.php
+    - 2025_08_24_184337_fill_data_in_payments_table.php
+    - 2025_11_02_191816_create_acquiring_table.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_05_31_000003_add_missing_indexes.php
+    - 2026_06_16_000001_fill_payment_account_id.php
+    - 2026_08_24_000001_add_odata_export_option_and_fill_paid_at.php
+    - 2026_08_29_000002_add_is_locked_to_billing_tables.php
+    - 2026_11_13_000001_create_billing_allocations_table.php
+  periods:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 3
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: is_closed
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: closed_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: closed_by
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: start_at
+      type: datetime
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: end_at
+      type: datetime
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: deleted_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: periods_closed_by_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - closed_by
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys:
+    - name: periods_closed_by_foreign
+      columns:
+      - closed_by
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    domain_guess: Billing
+    model: app/Models/Billing/Period.php
+    migrations:
+    - 2025_02_22_164935_create_periods_table.php
+    - 2025_02_22_165419_create_services_table.php
+    - 2025_02_22_174810_create_invoices_table.php
+    - 2025_04_19_083322_alter_periods_table_add_is_closed.php
+    - 2025_06_27_084747_alter_periods_table_add_soft_deletes.php
+    - 2026_06_06_000002_fill_services_period_from_period_to.php
+    - 2026_06_25_000001_add_closed_at_closed_by_to_periods_table.php
+    - 2026_06_26_000002_add_original_claim_id_to_claims_table.php
+    - 2026_08_29_000002_add_is_locked_to_billing_tables.php
+  personal_access_tokens:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: tokenable_type
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: tokenable_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: token
+      type: varchar(64)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: abilities
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: last_used_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: expires_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: personal_access_tokens_token_unique
+      unique: true
+      type: BTREE
+      columns:
+      - token
+    - name: personal_access_tokens_tokenable_type_tokenable_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - tokenable_type
+      - tokenable_id
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Auth/Infra
+    model: null
+    migrations:
+    - 2019_12_14_000001_create_personal_access_tokens_table.php
+  roles:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 3
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Access
+    model: app/Models/Access/Role.php
+    migrations:
+    - 2024_05_23_152720_create_roles_tables.php
+    - 2025_03_10_072510_update_roles_tables.php
+  roles_to_permissions:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 44
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: role
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: permission
+      type: int unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    primary_key:
+      columns: []
+    indexes:
+    - name: roles_to_permissions_role_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - role
+    foreign_keys:
+    - name: roles_to_permissions_role_foreign
+      columns:
+      - role
+      references_table: roles
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: Access
+    model: app/Models/Access/RoleToPermissions.php
+    migrations:
+    - 2025_03_10_072510_update_roles_tables.php
+  roles_to_users:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 8
+    data_length_bytes: 16384
+    index_length_bytes: 32768
+    columns:
+    - name: role
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    primary_key:
+      columns: []
+    indexes:
+    - name: roles_to_users_role_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - role
+    - name: roles_to_users_user_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - user
+    foreign_keys:
+    - name: roles_to_users_role_foreign
+      columns:
+      - role
+      references_table: roles
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    - name: roles_to_users_user_foreign
+      columns:
+      - user
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: Access
+    model: app/Models/Access/RoleToUser.php
+    migrations:
+    - 2024_05_23_152720_create_roles_tables.php
+  sent_emails:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 78
+    data_length_bytes: 1589248
+    index_length_bytes: 49152
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: message_id
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: recipient_email
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: recipient_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: subject
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: body
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: attachments
+      type: json
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: mailer
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: status
+      type: varchar(255)
+      nullable: false
+      default: sent
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: metadata
+      type: json
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: sent_at
+      type: timestamp
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: delivered_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: sent_emails_message_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - message_id
+    - name: sent_emails_recipient_email_index
+      unique: false
+      type: BTREE
+      columns:
+      - recipient_email
+    - name: sent_emails_status_index
+      unique: false
+      type: BTREE
+      columns:
+      - status
+    foreign_keys: null
+    domain_guess: Infra/Mail
+    model: app/Models/Infra/SentEmail.php
+    migrations:
+    - 2026_03_25_143037_create_sent_emails_table.php
+  services:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 22
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: smallint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 5
+      numeric_scale: 0
+    - name: period_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: period_from
+      type: datetime
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: period_to
+      type: datetime
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: name
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: cost
+      type: decimal(20,2)
+      nullable: false
+      default: '0.00'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 2
+    - name: odata_operation
+      type: varchar(32)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_basis_key
+      type: varchar(36)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_contract_key
+      type: varchar(36)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: odata_article_key
+      type: varchar(36)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: deleted_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: services_period_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - period_id
+    foreign_keys:
+    - name: services_period_id_foreign
+      columns:
+      - period_id
+      references_table: periods
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: NO ACTION
+    domain_guess: Billing
+    model: app/Models/Billing/Service.php
+    migrations:
+    - 2025_02_22_165419_create_services_table.php
+    - 2025_02_22_175617_create_transactions_table.php
+    - 2025_04_16_122911_fill_periods_services_with_new_types.php
+    - 2026_05_31_000001_add_service_id_to_invoices_table.php
+    - 2026_05_31_000002_change_decimal_precision_to_2.php
+    - 2026_06_06_000001_add_period_from_period_to_to_services_table.php
+    - 2026_06_06_000002_fill_services_period_from_period_to.php
+    - 2026_06_09_000002_fill_claims_quantity_for_membership.php
+    - 2026_06_16_000002_add_original_service_id_to_claims_table.php
+    - 2026_06_24_000001_drop_advance_column_from_invoices_table.php
+    - 2026_06_26_000001_drop_active_from_services_table.php
+    - 2026_08_28_000001_add_odata_keys_to_services_table.php
+    - 2026_08_29_000001_add_odata_article_key_to_services_table.php
+    - 2026_11_14_000002_replace_type_with_service_id_in_billing_allocations_table.php
+    - 2026_11_14_000003_fix_original_service_of_debt_claims.php
+  ticket_categories:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 10
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: name
+      type: varchar(100)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: code
+      type: varchar(50)
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: sort_order
+      type: int
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: is_active
+      type: tinyint(1)
+      nullable: false
+      default: '1'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: ticket_categories_code_index
+      unique: false
+      type: BTREE
+      columns:
+      - code
+    foreign_keys: null
+    domain_guess: HelpDesk
+    model: app/Models/HelpDesk/TicketCategory.php
+    migrations:
+    - 2026_04_05_082252_create_help_desk_tables.php
+  ticket_comments:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 0
+    data_length_bytes: 16384
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: ticket_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: comment
+      type: text
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: is_internal
+      type: tinyint(1)
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: ticket_comments_ticket_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - ticket_id
+    - name: ticket_comments_user_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - user_id
+    foreign_keys:
+    - name: ticket_comments_ticket_id_foreign
+      columns:
+      - ticket_id
+      references_table: tickets
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    - name: ticket_comments_user_id_foreign
+      columns:
+      - user_id
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    domain_guess: HelpDesk
+    model: app/Models/HelpDesk/TicketComment.php
+    migrations:
+    - 2026_04_05_082252_create_help_desk_tables.php
+  ticket_services:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 29
+    data_length_bytes: 16384
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: category_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: name
+      type: varchar(200)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: code
+      type: varchar(50)
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: sort_order
+      type: int
+      nullable: false
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 10
+      numeric_scale: 0
+    - name: is_active
+      type: tinyint(1)
+      nullable: false
+      default: '1'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: ticket_services_category_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - category_id
+    - name: ticket_services_code_index
+      unique: false
+      type: BTREE
+      columns:
+      - code
+    foreign_keys:
+    - name: ticket_services_category_id_foreign
+      columns:
+      - category_id
+      references_table: ticket_categories
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: HelpDesk
+    model: app/Models/HelpDesk/TicketService.php
+    migrations:
+    - 2026_04_05_082252_create_help_desk_tables.php
+  tickets:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 3
+    data_length_bytes: 16384
+    index_length_bytes: 98304
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: account_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: type
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: category_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: service_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: priority
+      type: tinyint unsigned
+      nullable: false
+      default: '2'
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: status
+      type: tinyint unsigned
+      nullable: false
+      default: '1'
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: published
+      type: tinyint(1)
+      nullable: true
+      default: '0'
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: description
+      type: text
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: result
+      type: text
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: contact_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: contact_phone
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: contact_email
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: resolved_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: tickets_account_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - account_id
+    - name: tickets_category_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - category_id
+    - name: tickets_priority_index
+      unique: false
+      type: BTREE
+      columns:
+      - priority
+    - name: tickets_service_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - service_id
+    - name: tickets_status_index
+      unique: false
+      type: BTREE
+      columns:
+      - status
+    - name: tickets_user_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - user_id
+    foreign_keys:
+    - name: tickets_account_id_foreign
+      columns:
+      - account_id
+      references_table: accounts
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: tickets_category_id_foreign
+      columns:
+      - category_id
+      references_table: ticket_categories
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: tickets_service_id_foreign
+      columns:
+      - service_id
+      references_table: ticket_services
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    - name: tickets_user_id_foreign
+      columns:
+      - user_id
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: SET NULL
+    domain_guess: HelpDesk
+    model: app/Models/HelpDesk/Ticket.php
+    migrations:
+    - 2026_04_05_082252_create_help_desk_tables.php
+  tokens:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 30
+    data_length_bytes: 16384
+    index_length_bytes: 0
+    columns:
+    - name: id
+      type: char(36)
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: data
+      type: text
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns: []
+    indexes:
+    - name: tokens_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    foreign_keys: null
+    domain_guess: Infra/Tokens
+    model: app/Models/Infra/Token.php
+    migrations:
+    - 2025_03_22_220918_create_tokens_table.php
+  uids:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 65
+    data_length_bytes: 16384
+    index_length_bytes: 49152
+    columns:
+    - name: id
+      type: char(36)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: type
+      type: tinyint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 3
+      numeric_scale: 0
+    - name: reference_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    primary_key:
+      columns: []
+    indexes:
+    - name: uids_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: uids_reference_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - reference_id
+    - name: uids_type_index
+      unique: false
+      type: BTREE
+      columns:
+      - type
+    - name: uids_type_reference_id_unique
+      unique: true
+      type: BTREE
+      columns:
+      - type
+      - reference_id
+    foreign_keys: null
+    domain_guess: Infra/Uid
+    model: app/Models/Infra/Uid.php
+    migrations:
+    - 2025_04_04_072739_create_uid_table.php
+  user_info:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 193
+    data_length_bytes: 16384
+    index_length_bytes: 16384
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: user_id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: membership_date
+      type: date
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: membership_duty_info
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: ownership_date
+      type: date
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: user_info_user_id_foreign
+      unique: false
+      type: BTREE
+      columns:
+      - user_id
+    foreign_keys:
+    - name: user_info_user_id_foreign
+      columns:
+      - user_id
+      references_table: users
+      references_columns:
+      - id
+      on_update: NO ACTION
+      on_delete: CASCADE
+    domain_guess: User
+    model: app/Models/Infra/UserInfo.php
+    migrations:
+    - 2025_06_30_184921_create_user_info_table.php
+  users:
+    engine: InnoDB
+    collation: utf8mb4_unicode_ci
+    comment: null
+    create_options: null
+    approx_rows: 193
+    data_length_bytes: 65536
+    index_length_bytes: 32768
+    columns:
+    - name: id
+      type: bigint unsigned
+      nullable: false
+      default: null
+      key: PRI
+      extra: auto_increment
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: email
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: UNI
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: phone
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: first_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: middle_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: last_name
+      type: varchar(255)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: email_verified_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: password
+      type: varchar(255)
+      nullable: false
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: remember_token
+      type: varchar(100)
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: utf8mb4
+      collation: utf8mb4_unicode_ci
+    - name: logged_in_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: telegram_id
+      type: bigint unsigned
+      nullable: true
+      default: null
+      key: MUL
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+      numeric_precision: 20
+      numeric_scale: 0
+    - name: created_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: updated_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    - name: deleted_at
+      type: timestamp
+      nullable: true
+      default: null
+      key: null
+      extra: null
+      comment: null
+      charset: null
+      collation: null
+    primary_key:
+      columns:
+      - id
+    indexes:
+    - name: PRIMARY
+      unique: true
+      type: BTREE
+      columns:
+      - id
+    - name: users_email_unique
+      unique: true
+      type: BTREE
+      columns:
+      - email
+    - name: users_telegram_id_index
+      unique: false
+      type: BTREE
+      columns:
+      - telegram_id
+    foreign_keys: null
+    domain_guess: User
+    model: app/Models/User.php
+    migrations:
+    - 2014_10_12_000000_create_users_table.php
+    - 2024_05_23_152720_create_roles_tables.php
+    - 2024_06_11_151044_create_accounts_table.php
+    - 2025_03_23_215948_alter_users_table.php
+    - 2025_06_12_000001_alter_users_add_logged_in_at_table.php
+    - 2025_06_30_184921_create_user_info_table.php
+    - 2025_11_02_191816_create_acquiring_table.php
+    - 2026_06_25_000001_add_closed_at_closed_by_to_periods_table.php
+    - 2026_08_23_000002_create_payment_odata_documents_table.php
+    - 2026_08_23_000003_add_exported_by_to_payment_odata_documents.php
+    - 2026_11_13_000001_create_billing_allocations_table.php
+views: null
+triggers: null
+routines: null
+events: null
