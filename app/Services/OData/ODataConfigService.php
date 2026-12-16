@@ -24,6 +24,14 @@ readonly class ODataConfigService
         return $data;
     }
 
+    public function snapshot(): array
+    {
+        $disk = Storage::disk('local');
+        $data = $disk->exists(self::CONFIG_FILE) ? json_decode((string) $disk->get(self::CONFIG_FILE), true) : [];
+
+        return array_intersect_key((array) $data, array_flip(['organization_key', 'account_key', 'contragent_key']));
+    }
+
     public function organizationKey(): ?string
     {
         return $this->all()['organization_key'] ?? null;

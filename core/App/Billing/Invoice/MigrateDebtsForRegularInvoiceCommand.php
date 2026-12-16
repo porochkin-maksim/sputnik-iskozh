@@ -31,7 +31,7 @@ readonly class MigrateDebtsForRegularInvoiceCommand
             throw new RuntimeException("Счёт не найден #{$invoiceId}");
         }
 
-        if ($invoice->getType() !== InvoiceTypeEnum::REGULAR) {
+        if ($invoice->isLocked() || $invoice->getType() !== InvoiceTypeEnum::REGULAR) {
             return;
         }
 
@@ -51,12 +51,12 @@ readonly class MigrateDebtsForRegularInvoiceCommand
         foreach ($oldDebts as $oldDebtClaim) {
             $newServiceName = $this->debtMigrationService->resolveDebtClaimName($oldDebtClaim);
             $claim = $this->claimFactory->makeDefault()
-                ->setQuantity($oldDebtClaim->getDelta() / $oldDebtClaim->getTariff())
+                ->setQuantity(1.0)
                 ->setInvoiceId($invoice->getId())
                 ->setServiceId($newDebtService->getId())
                 ->setOriginalServiceId($oldDebtClaim->getEffectiveServiceId())
                 ->setOriginalClaimId($oldDebtClaim->getId())
-                ->setTariff($oldDebtClaim->getTariff())
+                ->setTariff($oldDebtClaim->getDelta())
                 ->setCost($oldDebtClaim->getDelta())
                 ->setName($newServiceName)
             ;

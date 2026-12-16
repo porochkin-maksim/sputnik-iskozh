@@ -28,6 +28,7 @@ class SaveImportPaymentsCommandTest extends TestCase
         $this->invoiceService            = $this->createMock(InvoiceService::class);
         $this->recalcClaimsPaidCommand   = $this->createMock(RecalcClaimsPaidCommand::class);
 
+        $this->invoiceService->method('getById')->willReturn((new \Core\Domains\Billing\Invoice\InvoiceEntity())->setAccountId(5));
         $this->command = new SaveImportPaymentsCommand(
             $this->paymentFactory,
             $this->paymentService,
@@ -36,12 +37,12 @@ class SaveImportPaymentsCommandTest extends TestCase
         );
     }
 
-    public function test_execute_saves_valid_payments(): void
+    public function test_import_without_bank_key_requires_review(): void
     {
         $this->paymentService->expects($this->exactly(2))
             ->method('save')
-            ->with($this->callback(fn(PaymentEntity $p) => $p->isVerified() === true
-                                                           && $p->isModerated() === true
+            ->with($this->callback(fn(PaymentEntity $p) => $p->isVerified() === false
+                                                           && $p->isModerated() === false
                                                            && $p->getName() === 'Импортированный платёж'
                                                            && in_array($p->getCost(), [1000.0, 2000.0], true),
             ))

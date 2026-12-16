@@ -17,11 +17,11 @@ use Core\Domains\Billing\Period\PeriodService;
 use Core\Domains\Billing\Service\ServiceCatalogService;
 use Core\Domains\Billing\Service\ServiceTypeEnum;
 use Core\Exceptions\ValidationException;
-use Illuminate\Support\Facades\Log;
 
 readonly class ClosePeriodCommand
 {
     public function __construct(
+        private \Core\Contracts\DbServiceInterface $database,
         private PeriodService           $periodService,
         private InvoiceService          $invoiceService,
         private ClaimService            $claimService,
@@ -38,7 +38,12 @@ readonly class ClosePeriodCommand
      */
     public function execute(int $periodId, int $userId): void
     {
-        $period = $this->periodService->getById($periodId);
+        $this->database->transaction(fn() => $this->close($periodId, $userId));
+    }
+
+    private function close(int $periodId, int $userId): void
+    {
+        $period = $this->periodService->lockForClosing($periodId);
 
         if ($period === null) {
             throw new ValidationException([], 'Период не найден');
@@ -48,17 +53,10 @@ readonly class ClosePeriodCommand
             throw new ValidationException([], 'Период уже закрыт');
         }
 
-        $period
-            ->setIsClosed(true)
-            ->setClosedAt(Carbon::now())
-            ->setClosedBy($userId)
-        ;
-
-        $this->periodService->save($period);
-
-        $this->lockPeriodEntities($periodId);
-
-        $nextPeriod = $this->periodService->getOpenPeriodsAsc()->first();
+        $nextPeriod = $this->periodService->getOpenPeriodsAsc()
+            ->filter(static fn(PeriodEntity $candidate) => $candidate->getId() !== $periodId
+                && $candidate->getStartAt() > $period->getStartAt())
+            ->first();
 
         $invoices = $this->invoiceService->search(
             InvoiceSearcher::make()
@@ -71,10 +69,20 @@ readonly class ClosePeriodCommand
             $accountId = $invoice->getAccountId();
             $accountIds[$accountId] = $accountId;
 
-            if ($nextPeriod && $invoice->getType() !== InvoiceTypeEnum::OUTCOME) {
+            if ($invoice->getType() !== InvoiceTypeEnum::OUTCOME) {
                 $this->migrateUnpaidClaimsToNextPeriod($invoice, $nextPeriod, $period->getName());
             }
         }
+
+        $period
+            ->setIsClosed(true)
+            ->setClosedAt(Carbon::now())
+            ->setClosedBy($userId)
+        ;
+
+        $this->periodService->save($period);
+
+        $this->lockPeriodEntities($periodId);
 
         foreach ($accountIds as $accountId) {
             $this->recalcClaimsPaidCommand->executeForAccount($accountId);
@@ -89,7 +97,7 @@ readonly class ClosePeriodCommand
 
     private function migrateUnpaidClaimsToNextPeriod(
         InvoiceEntity $closedInvoice,
-        PeriodEntity  $nextPeriod,
+        ?PeriodEntity $nextPeriod,
         string        $closedPeriodName,
     ): void
     {
@@ -101,17 +109,29 @@ readonly class ClosePeriodCommand
             return;
         }
 
+        if (!$nextPeriod) {
+            throw new ValidationException([], 'Для переноса долга нужен следующий открытый период');
+        }
+        $nextDebtService = $this->serviceService->getByPeriodIdAndType(
+            $nextPeriod->getId(),
+            ServiceTypeEnum::DEBT,
+        );
+        if (!$nextDebtService) {
+            throw new ValidationException([], 'В следующем периоде нет услуги DEBT');
+        }
+
         $nextInvoice = $this->invoiceService->search(
             InvoiceSearcher::make()
                 ->setPeriodId($nextPeriod->getId())
                 ->setAccountId($closedInvoice->getAccountId())
                 ->setType($closedInvoice->getType())
+                ->setServiceId($closedInvoice->getServiceId())
                 ->setLimit(1),
         )->getItems()->first();
 
         if ($nextInvoice === null) {
             if ($closedInvoice->getType() !== InvoiceTypeEnum::REGULAR) {
-                return;
+                throw new ValidationException([], 'Нет соответствующего сервисного счёта для переноса долга');
             }
 
             $nextInvoice = $this->invoiceFactory->makeDefault()
@@ -122,23 +142,12 @@ readonly class ClosePeriodCommand
             $nextInvoice = $this->invoiceService->save($nextInvoice);
         }
 
-        $nextDebtService = $this->serviceService->getByPeriodIdAndType(
-            $nextPeriod->getId(),
-            ServiceTypeEnum::DEBT,
-        );
-
-        if ($nextDebtService === null) {
-            Log::warning('Нет услуги DEBT в следующем периоде для миграции долгов', [
-                'account_id' => $closedInvoice->getAccountId(),
-                'period_id'  => $nextPeriod->getId(),
-            ]);
-            return;
+        if ($nextInvoice->isLocked()) {
+            throw new ValidationException([], 'Счёт для переноса долга закрыт');
         }
 
         foreach ($claims as $claim) {
             $delta          = $claim->getDelta();
-            $tariff         = $claim->getTariff();
-            $quantity       = ($tariff && $tariff > 0) ? round($delta / $tariff, 2) : 0;
             $oldService     = $claim->getService();
             $newServiceName = $claim->getOriginalClaimId() !== null
                 ? ($claim->getName() ?: $oldService?->getName())
@@ -149,17 +158,24 @@ readonly class ClosePeriodCommand
                 );
 
             $debtClaim = $this->claimFactory->makeDefault()
-                ->setQuantity($quantity)
+                ->setQuantity(1.0)
                 ->setInvoiceId($nextInvoice->getId())
                 ->setServiceId($nextDebtService->getId())
                 ->setOriginalServiceId($claim->getEffectiveServiceId())
                 ->setOriginalClaimId($claim->getId())
-                ->setTariff($claim->getTariff())
+                ->setTariff($delta)
                 ->setCost($delta)
                 ->setName($newServiceName)
             ;
 
-            $this->claimService->save($debtClaim);
+            $saved = $this->claimService->save($debtClaim);
+            if ($saved->getCost() !== $delta || $saved->getOriginalClaimId() !== $claim->getId()) {
+                throw new ValidationException([], 'Не удалось сверить перенос долга');
+            }
+        }
+
+        if ($nextInvoice->getType() !== InvoiceTypeEnum::REGULAR) {
+            $this->recalcClaimsPaidCommand->execute($nextInvoice->getId(), false);
         }
     }
 }

@@ -155,6 +155,27 @@ class AllocationEntity
         return $this;
     }
 
+    private ?string $reason = null;
+    private ?string $groupId = null;
+
+    public function withCorrection(string $reason, string $groupId): static
+    {
+        $this->reason = $reason;
+        $this->groupId = $groupId;
+
+        return $this;
+    }
+
+    public function getReason(): ?string
+    {
+        return $this->reason;
+    }
+
+    public function getGroupId(): ?string
+    {
+        return $this->groupId;
+    }
+
     public function isReversed(): bool
     {
         return $this->reversedAt !== null;

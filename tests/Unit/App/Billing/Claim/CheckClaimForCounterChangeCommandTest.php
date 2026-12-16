@@ -52,6 +52,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
     private HistoryChangesService             $historyChangesService;
     private CheckClaimForCounterChangeCommand $command;
 
+    private \Core\App\Billing\Claim\DeleteClaimCommand $deleteClaim;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -79,6 +81,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             $this->claimFactory,
             $this->claimService,
             $this->historyChangesService,
+            $this->deleteClaim = $this->createMock(\Core\App\Billing\Claim\DeleteClaimCommand::class),
         );
     }
 
@@ -99,8 +102,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->willReturn(null)
         ;
 
-        $this->claimService->expects($this->once())
-            ->method('deleteById')
+        $this->deleteClaim->expects($this->once())
+            ->method('execute')
             ->with(5)
         ;
 
@@ -140,8 +143,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->willReturn($counterResponse)
         ;
 
-        $this->claimService->expects($this->once())
-            ->method('deleteById')
+        $this->deleteClaim->expects($this->once())
+            ->method('execute')
             ->with(5)
         ;
 

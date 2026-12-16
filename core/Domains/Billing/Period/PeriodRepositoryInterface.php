@@ -12,6 +12,8 @@ interface PeriodRepositoryInterface
 
     public function getById(?int $id): ?PeriodEntity;
 
+    public function lockForClosing(int $id): ?PeriodEntity;
+
     public function getByIds(array $ids): PeriodSearchResponse;
 
     public function deleteById(?int $id): bool;

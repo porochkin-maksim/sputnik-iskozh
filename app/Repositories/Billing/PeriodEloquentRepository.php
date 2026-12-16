@@ -44,6 +44,16 @@ class PeriodEloquentRepository implements PeriodRepositoryInterface
         return $this->searchModels($searcher);
     }
 
+    public function lockForClosing(int $id): ?PeriodEntity
+    {
+        // Годовое закрытие блокирует участки в едином порядке до первого чтения остатков.
+        \App\Models\Account\Account::query()->orderBy('id')->lockForUpdate()->pluck('id');
+        $model = Period::query()->lockForUpdate()->find($id);
+        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+
+        return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
+    }
+
     public function save(PeriodEntity $period): PeriodEntity
     {
         /** @var Period|null $model */

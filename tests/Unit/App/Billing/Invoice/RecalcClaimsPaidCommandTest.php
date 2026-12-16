@@ -32,7 +32,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
     private InvoiceService          $invoiceService;
     private ClaimService            $claimService;
     private AllocationService       $allocationService;
-    private AllocationRepositoryInterface $allocationRepository;
+    private \Core\App\Billing\Allocation\AllocateAllCommand $auto;
     private PaymentService          $paymentService;
     private PeriodService           $periodService;
     private RecalcClaimsPaidCommand $command;
@@ -43,7 +43,9 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->invoiceService     = $this->createMock(InvoiceService::class);
         $this->claimService       = $this->createMock(ClaimService::class);
         $this->allocationService  = $this->createMock(AllocationService::class);
-        $this->allocationRepository = $this->createMock(AllocationRepositoryInterface::class);
+        $this->auto = $this->createMock(\Core\App\Billing\Allocation\AllocateAllCommand::class);
+        $lock = $this->createMock(\Core\Contracts\AccountLockInterface::class);
+        $lock->method('exclusive')->willReturnCallback(static fn(int $id, callable $callback) => $callback());
         $this->paymentService     = $this->createMock(PaymentService::class);
         $this->periodService      = $this->createMock(PeriodService::class);
 
@@ -51,9 +53,10 @@ class RecalcClaimsPaidCommandTest extends TestCase
             $this->invoiceService,
             $this->claimService,
             $this->allocationService,
-            $this->allocationRepository,
+            $this->auto,
             $this->paymentService,
             $this->periodService,
+            $lock,
         );
     }
 
@@ -77,12 +80,12 @@ class RecalcClaimsPaidCommandTest extends TestCase
     public function test_execute_saves_invoice_when_no_claims(): void
     {
         $invoice = new InvoiceEntity;
-        $invoice->setId(1);
+        $invoice->setId(1)->setAccountId(10);
 
         $invoiceResponse = new InvoiceSearchResponse;
         $invoiceResponse->setItems(new InvoiceCollection([$invoice]));
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->with($this->isInstanceOf(InvoiceSearcher::class))
             ->willReturn($invoiceResponse)
@@ -110,7 +113,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->setId(100)->setServiceId(1)->setService($service)
             ->setTariff(1234.56)->setQuantity(1);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -119,7 +122,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -157,7 +160,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $service   = (new ServiceEntity)->setType(ServiceTypeEnum::MEMBERSHIP_FEE);
         $claim     = (new ClaimEntity)->setId(100)->setServiceId(1)->setService($service)->setTariff(500.0)->setQuantity(1)->setPaid(800.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -166,20 +169,16 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('search')
-            ->willReturn((new AllocationSearchResponse)->setItems(new AllocationCollection([
-                (new AllocationEntity())->setId(1)->setPaymentId(50)->setClaimId(100)->setAmount(800.0),
-            ])));
-
-        $this->allocationService->expects($this->once())
-            ->method('reverse');
+        $this->allocationService->method('getPaid')->willReturn(800.0);
+        $this->allocationService->expects($this->once())->method('releaseExcess')
+            ->willReturnCallback(static function (ClaimEntity $row): void {
+                $row->setPaid($row->getCost());
+            });
 
         $this->paymentService->expects($this->any())
             ->method('getVerifiedByAccount')
             ->willReturn(new PaymentCollection);
 
-        $this->allocationRepository->method('getActiveAllocatedSumByPaymentId')
-            ->willReturn(0.0);
 
         $savedClaims = null;
         $this->claimService->expects($this->once())
@@ -206,7 +205,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $claim     = (new ClaimEntity)->setId(100)->setServiceId(1)->setService($service)->setTariff(1000.0)->setQuantity(1)->setPaid(0.0);
         $payment   = (new PaymentEntity)->setId(50)->setCost(1000.0)->setPaidAt(\Carbon\Carbon::now());
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -215,7 +214,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -223,11 +222,8 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with($accountId)
             ->willReturn(new PaymentCollection([$payment]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByPaymentId')
-            ->willReturn(0.0);
 
-        $this->allocationService->expects($this->exactly(1))
-            ->method('allocate');
+        $this->auto->expects($this->once())->method('execute')->with($accountId);
 
         $savedClaims = null;
         $this->claimService->expects($this->once())
@@ -243,7 +239,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $this->command->execute(1);
 
         $this->assertNotNull($savedClaims);
-        $this->assertSame(1000.0, $savedClaims->first()->getPaid());
+        $this->assertSame(0.0, $savedClaims->first()->getPaid());
     }
 
     public function test_execute_calculates_debt_proportional_to_rounded_cost(): void
@@ -255,7 +251,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $debtClaim  = (new ClaimEntity)->setId(100)->setServiceId(1)->setService($debtSvc)->setTariff(100.50)->setQuantity(1)->setPaid(0.0);
         $otherClaim = (new ClaimEntity)->setId(101)->setServiceId(2)->setService($otherSvc)->setTariff(200.25)->setQuantity(1)->setPaid(0.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -264,7 +260,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$debtClaim, $otherClaim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -293,7 +289,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $service = (new ServiceEntity)->setType(ServiceTypeEnum::OTHER);
         $claim   = (new ClaimEntity)->setId(100)->setServiceId(1)->setService($service)->setTariff(100.20)->setQuantity(1)->setPaid(0.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -302,7 +298,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -330,7 +326,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $service = (new ServiceEntity)->setType(ServiceTypeEnum::OTHER);
         $claim   = (new ClaimEntity)->setId(100)->setServiceId(1)->setService($service)->setTariff(100.50)->setQuantity(1)->setPaid(0.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -339,7 +335,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -367,9 +363,9 @@ class RecalcClaimsPaidCommandTest extends TestCase
         $service = (new ServiceEntity)->setType(ServiceTypeEnum::MEMBERSHIP_FEE);
         $claim   = (new ClaimEntity)
             ->setId(100)->setServiceId(1)->setService($service)
-            ->setTariff(2500.0)->setQuantity(0)->setPaid(0.0);
+            ->setTariff(2500.0)->setQuantity(null)->setPaid(0.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -378,7 +374,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())
@@ -411,7 +407,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->setId(100)->setServiceId(1)->setService($service)
             ->setTariff(1234.56)->setQuantity(1)->setPaid(0.0);
 
-        $this->invoiceService->expects($this->once())
+        $this->invoiceService->expects($this->exactly(2))
             ->method('search')
             ->willReturn((new InvoiceSearchResponse)->setItems(new InvoiceCollection([$invoice])));
 
@@ -420,7 +416,7 @@ class RecalcClaimsPaidCommandTest extends TestCase
             ->with(1)
             ->willReturn(new ClaimCollection([$claim]));
 
-        $this->allocationRepository->method('getActiveAllocatedSumByClaimId')
+        $this->allocationService->method('getPaid')
             ->willReturn(0.0);
 
         $this->paymentService->expects($this->any())

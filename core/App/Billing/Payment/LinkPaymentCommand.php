@@ -30,6 +30,8 @@ readonly class LinkPaymentCommand
         ?string $comment,
         ?int    $accountId,
         ?bool   $verified = null,
+        ?string $paidAt = null,
+        ?int    $userId = null,
     ): ?PaymentEntity
     {
         $this->validator->validate($cost, $accountId);
@@ -41,12 +43,29 @@ readonly class LinkPaymentCommand
 
         $this->assertAllocationsStayCovered($payment, $cost, $accountId);
 
+        if ($paidAt) {
+            $date = (clone $payment)->setPaidAt($paidAt)->getPaidAt();
+            if (!$date || ($payment->isVerified() && $date->toDateString() !== $payment->getPaidAt()?->toDateString())) {
+                throw new ValidationException([], 'Проверьте дату платежа. После подтверждения она неизменяема');
+            }
+            $payment->setPaidAt($date);
+        }
+
+        if ($payment->isVerified()) {
+            if ($accountId !== $payment->getAccountId() || $cost !== $payment->getCost()) {
+                throw new ValidationException([], 'Сумма и участок подтверждённого платежа неизменяемы');
+            }
+
+            return $this->paymentService->save($payment->setComment($comment));
+        }
+
         // После подтверждения статус не меняем
-        if ($verified === null || $payment->isVerified()) {
+        if ($verified === null) {
             $verified = $payment->isVerified();
         }
 
         $payment
+            ->setData(['actor_id' => $userId, 'channel' => 'admin'] + ($payment->getData() ?? []))
             ->setVerified($verified)
             ->setModerated(true)
             ->setName($name)

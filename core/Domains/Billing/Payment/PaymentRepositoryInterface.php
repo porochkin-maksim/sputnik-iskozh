@@ -14,5 +14,7 @@ interface PaymentRepositoryInterface
 
     public function getByIds(array $ids): PaymentSearchResponse;
 
+    public function recordDebit(int $paymentId, string $kind, float $amount, string $reference, string $reason, int $userId): void;
+
     public function deleteById(?int $id): bool;
 }

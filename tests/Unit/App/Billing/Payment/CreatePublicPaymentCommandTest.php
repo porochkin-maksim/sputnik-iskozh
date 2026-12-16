@@ -47,6 +47,7 @@ class CreatePublicPaymentCommandTest extends TestCase
             $this->accountService,
             $this->invoiceService,
             $this->validator,
+            $this->createMock(\Core\Contracts\EventDispatcherInterface::class),
         );
     }
 

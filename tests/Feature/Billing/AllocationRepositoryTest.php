@@ -178,7 +178,7 @@ class AllocationRepositoryTest extends FeatureTestCase
         ]);
     }
 
-    public function test_after_claim_deletion_allocation_kept_with_null_claim_id(): void
+    public function test_direct_deletion_of_claim_with_active_allocation_is_rejected(): void
     {
         $payment = Payment::factory()->create();
         $claim = Claim::factory()->create();
@@ -193,13 +193,8 @@ class AllocationRepositoryTest extends FeatureTestCase
             'service_id' => $claim->service_id,
         ]);
 
+        $this->expectException(\Illuminate\Database\QueryException::class);
         $claim->delete();
-
-        $allocation = Allocation::query()->first();
-
-        $this->assertNull($allocation->claim_id);
-        $this->assertSame('Услуга А', $allocation->claim_name);
-        $this->assertSame($invoice->account_id, $allocation->account_id);
     }
 
     public function test_create_rejects_already_saved_allocation(): void

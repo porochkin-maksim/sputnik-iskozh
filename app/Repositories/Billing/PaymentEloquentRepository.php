@@ -13,7 +13,9 @@ use Core\Domains\Billing\Payment\PaymentSearcher;
 use Core\Domains\Billing\Payment\PaymentSearchResponse;
 use Core\Repositories\RepositoryConfig;
 use Core\Repositories\SearcherInterface;
+use Core\Exceptions\ValidationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class PaymentEloquentRepository implements PaymentRepositoryInterface
 {
@@ -61,18 +63,143 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
 
     public function save(PaymentEntity $payment): PaymentEntity
     {
-        /** @var Payment|null $model */
-        $model = $this->getModelById($payment->getId());
-        /** @var Payment $model */
-        $model = $this->mapper->makeRepositoryDataFromEntity($payment, $model);
-        $model->save();
+        return DB::transaction(function () use ($payment): PaymentEntity {
+            $ids = array_filter([$payment->getAccountId(), $payment->getId()
+                ? Payment::query()->whereKey($payment->getId())->value('account_id') : null]);
+            Account::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $model = $payment->getId() ? Payment::query()->lockForUpdate()->findOrFail($payment->getId()) : null;
+            if ($model?->is_locked || ($model?->account_id && !in_array($model->account_id, $ids))) {
+                throw new ValidationException([], 'Платёж заблокирован или был изменён');
+            }
+            $confirmed = $model?->verified ?? false;
+            $source = $payment->getData()['source_key'] ?? null;
+            if (!$model && $source) {
+                $acquiringId = $payment->getData()['acquiring_id'] ?? null;
+                $matched = DB::table('billing_events')->where('event_key', 'match:' . $source)->first();
+                if ($matched || $acquiringId !== null) {
+                    $paymentId = $acquiringId !== null
+                        ? DB::table('acquiring')->where('id', $acquiringId)->where('status', \Core\Domains\Billing\Acquiring\Enums\StatusEnum::PAID->value)->value('payment_id')
+                        : $matched->payment_id;
+                    $linked = $paymentId ? Payment::query()->lockForUpdate()->find($paymentId) : null;
+                    if (!$linked?->verified || $linked->account_id !== $payment->getAccountId()
+                        || $linked->cost !== $payment->getCost() || $linked->invoice_id !== $payment->getInvoiceId()
+                        || ($matched && $matched->payment_id !== $linked->id)
+                        || Payment::query()->where('source_key', $source)->exists()) {
+                        throw new ValidationException([], 'Требуется ручная сверка эквайринга с выпиской');
+                    }
+                    if (!$matched) {
+                        BillingLedger::assertReady();
+                        if (DB::table('billing_events')->where('payment_id', $linked->id)->where('kind', 'bank_match')->exists()) {
+                            throw new ValidationException([], 'Эквайринг уже сопоставлен с другой операцией');
+                        }
+                        DB::table('billing_events')->insert([
+                            'event_key' => 'match:' . $source,
+                            'kind' => 'bank_match',
+                            'account_id' => $linked->account_id,
+                            'payment_id' => $linked->id,
+                            'amount' => 0,
+                            'accounting_date' => $payment->getPaidAt()->toDateString(),
+                            'analytics' => json_encode(['acquiring_id' => $acquiringId], JSON_THROW_ON_ERROR),
+                        ]);
+                    }
 
-        return $this->mapper->makeEntityFromRepositoryData($model);
+                    return $this->mapper->makeEntityFromRepositoryData($linked);
+                }
+                $existing = Payment::query()->where('source_key', $source)->lockForUpdate()->first();
+                if ($existing) {
+                    if ($existing->account_id !== $payment->getAccountId() || $existing->cost !== $payment->getCost()
+                        || $existing->invoice_id !== $payment->getInvoiceId()
+                        || $existing->paid_at?->toDateString() !== $payment->getPaidAt()?->toDateString()) {
+                        throw new ValidationException([], 'Операция с таким ключом уже проведена с другими реквизитами');
+                    }
+
+                    return $this->mapper->makeEntityFromRepositoryData($existing);
+                }
+            }
+            if ($confirmed) {
+                if (!$payment->isVerified() || $model->account_id !== $payment->getAccountId()
+                    || $model->cost !== $payment->getCost() || $model->invoice_id !== $payment->getInvoiceId()
+                    || $model->paid_at?->toDateString() !== $payment->getPaidAt()?->toDateString()
+                    || $model->source_key !== $source) {
+                    throw new ValidationException([], 'Нельзя изменить подтверждённое поступление');
+                }
+                $model->comment = $payment->getComment();
+            } else {
+                $model = $this->mapper->makeRepositoryDataFromEntity($payment, $model);
+                $model->source_key = $source;
+            }
+            if ($model->verified && !$confirmed) {
+                BillingLedger::assertReady();
+                if ($model->invoice_id) {
+                    $invoice = \App\Models\Billing\Invoice::query()->lockForUpdate()->find($model->invoice_id);
+                    if (!$invoice || $invoice->account_id !== $model->account_id || ($invoice->is_locked && ($payment->getData()['import'] ?? false))) {
+                        throw new ValidationException([], 'Проверьте принадлежность и доступность счёта');
+                    }
+                }
+                if (!$model->account_id || $model->cost <= 0 || !$model->paid_at || \Core\Domains\Billing\Kopecks::round($model->cost) !== $model->cost) {
+                    throw new ValidationException([], 'Не заполнены реквизиты поступления');
+                }
+            }
+            $model->save();
+            if ($model->verified && !$confirmed) {
+                BillingLedger::receipt($model);
+                \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+            }
+
+            return $this->mapper->makeEntityFromRepositoryData($model);
+        });
+    }
+
+    public function recordDebit(int $paymentId, string $kind, float $amount, string $reference, string $reason, int $userId): void
+    {
+        BillingLedger::assertReady();
+        $receipt = DB::table('billing_events')->where('event_key', 'receipt:' . $paymentId)->lockForUpdate()->first();
+        if (!$receipt) {
+            throw new ValidationException([], 'Не найдено исходное поступление');
+        }
+        $key = $kind . ':' . hash('sha256', $reference);
+        if (DB::table('billing_events')->where('event_key', $key)->lockForUpdate()->exists()) {
+            throw new ValidationException([], 'Документ корректировки уже зарегистрирован');
+        }
+        DB::table('billing_events')->insert([
+            'event_key' => $key,
+            'kind' => $kind,
+            'amount' => -$amount,
+            'original_event_id' => $receipt->id,
+            'payment_id' => $paymentId,
+            'account_id' => $receipt->account_id,
+            'accounting_date' => now()->toDateString(),
+            'actor_id' => $userId,
+            'reason' => $reason,
+            'analytics' => json_encode(['reference' => $reference, 'receipt' => json_decode($receipt->analytics, true)], JSON_THROW_ON_ERROR),
+        ]);
+        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+    }
+
+    public function deleteById(?int $id): bool
+    {
+        return DB::transaction(static function () use ($id): bool {
+            $account = Payment::query()->whereKey($id)->value('account_id');
+            Account::query()->whereKey($account)->lockForUpdate()->first();
+            $model = Payment::query()->lockForUpdate()->find($id);
+            if (!$model) {
+                return false;
+            }
+            if ($model->verified || $model->is_locked || $model->account_id !== $account
+                || DB::table('payment_odata_documents')->where('payment_id', $id)->lockForUpdate()->first()
+                || DB::table('billing_allocations')->where('payment_id', $id)->lockForUpdate()->first()) {
+                throw new ValidationException([], 'Платёж нельзя удалить');
+            }
+
+            return (bool) $model->delete();
+        });
     }
 
     protected function getQuery(Builder $query): Builder
     {
         return $query->select(Payment::TABLE . '.*')
+            ->selectSub(DB::table('billing_events')->selectRaw('COALESCE(-SUM(amount),0)')
+                ->whereColumn('payment_id', 'payments.id')->whereIn('kind', ['refund', 'cancellation']), 'debited')
             ->leftJoin(Account::TABLE, Account::TABLE . '.' . Account::ID, SearcherInterface::EQUALS, Payment::TABLE . '.' . Payment::ACCOUNT_ID)
             ->selectSub(Account::TABLE . '.' . Account::NUMBER, 'account_number');
     }

@@ -2,6 +2,7 @@
 
 namespace Core\Domains\Billing\Allocation;
 
+use Core\Domains\Billing\Kopecks;
 use Carbon\Carbon;
 use Core\Domains\Billing\Payment\PaymentCollection;
 use Core\Domains\Billing\Payment\PaymentEntity;
@@ -14,8 +15,6 @@ use Core\Exceptions\ValidationException;
 
 readonly class AllocationService
 {
-    private const float KOPECK = 0.01;
-
     public function __construct(
         private AllocationRepositoryInterface $allocationRepository,
         private ClaimService                  $claimService,
@@ -53,36 +52,74 @@ readonly class AllocationService
         PaymentCollection $payments,
         ?float            $limit = null,
         ?int              $userId = null,
+        ?array            &$pool = null,
     ): float
     {
-        $amount = self::money((float) $claim->getCost() - $this->allocationRepository->getActiveAllocatedSumByClaimId($claim->getId()));
+        $amount = Kopecks::from((float) $claim->getCost()) - Kopecks::from($this->getPaid($claim));
         if ($limit !== null) {
-            $amount = min($amount, self::money($limit));
+            $amount = min($amount, Kopecks::from($limit));
         }
 
-        if ($amount < self::KOPECK) {
+        if ($amount <= 0) {
             return 0.0;
         }
 
-        $paymentsById = [];
-        $freeAmounts  = [];
-        foreach ($payments as $payment) {
-            $paymentsById[$payment->getId()] = $payment;
-            $freeAmounts[$payment->getId()]  = (float) $payment->getCost()
-                - $this->allocationRepository->getActiveAllocatedSumByPaymentId($payment->getId());
-        }
-
-        $allocated = 0.0;
-        foreach ($this->planFifo($claim, $amount, $payments, $freeAmounts) as $planned) {
-            $this->store($paymentsById[$planned->getPaymentId()], $claim, (float) $planned->getAmount(), $userId);
-            $allocated = self::money($allocated + (float) $planned->getAmount());
+        $pool ??= $this->prepareFifo($payments);
+        $allocated = 0;
+        foreach ($pool as $id => [$payment, $free]) {
+            $take = min($amount - $allocated, $free);
+            $this->store($payment, $claim, Kopecks::rubles($take), $userId);
+            $allocated += $take;
+            if ($free === $take) {
+                unset($pool[$id]);
+            } else {
+                $pool[$id][1] -= $take;
+            }
+            if ($allocated === $amount) {
+                break;
+            }
         }
 
         if ($allocated > 0) {
             $this->syncPaid($claim);
         }
 
-        return $allocated;
+        return Kopecks::rubles($allocated);
+    }
+
+    /** @return array<int, array{PaymentEntity, int}> Свободные копейки в порядке FIFO под блокировкой участка. */
+    public function prepareFifo(PaymentCollection $payments): array
+    {
+        $sorted = self::sorted($payments);
+        $ids = array_map(static fn(PaymentEntity $payment) => $payment->getId(), $sorted);
+        $used = $this->allocationRepository->getActiveAllocatedSumsByPaymentIds($ids);
+        $pool = [];
+        foreach ($sorted as $payment) {
+            $id = $payment->getId();
+            $free = Kopecks::from((float) $payment->getNetCost()) - Kopecks::from($used[$id] ?? 0.0);
+            if ($free > 0) {
+                $pool[$id] = [$payment, $free];
+            }
+        }
+
+        return $pool;
+    }
+
+    private static function sorted(PaymentCollection $payments): array
+    {
+        $sorted = $payments->getIterator()->getArrayCopy();
+        usort($sorted, static function (PaymentEntity $p1, PaymentEntity $p2) {
+            $a = $p1->getPaidAt()?->getTimestamp() ?? PHP_INT_MAX;
+            $b = $p2->getPaidAt()?->getTimestamp() ?? PHP_INT_MAX;
+
+            if ($a !== $b) {
+                return $a <=> $b;
+            }
+
+            return $p1->getId() <=> $p2->getId();
+        });
+
+        return $sorted;
     }
 
     /**
@@ -93,6 +130,7 @@ readonly class AllocationService
         ClaimEntity   $claim,
         float         $amount,
         ?int          $userId,
+        ?AllocationEntity $correction = null,
     ): AllocationEntity
     {
         $amount = self::money($amount);
@@ -111,6 +149,9 @@ readonly class AllocationService
         }
 
         $invoice = $this->resolveInvoice($claim);
+        if ($invoice?->isLocked()) {
+            throw new ValidationException([], 'Счёт заблокирован');
+        }
         if ($invoice?->getType() === InvoiceTypeEnum::OUTCOME) {
             throw new ValidationException([], 'Расходный счёт не оплачивается списаниями');
         }
@@ -126,7 +167,7 @@ readonly class AllocationService
             throw new ValidationException([], 'Поступление и начисление на разных лицевых счетах');
         }
 
-        $paymentFree = self::money((float) $payment->getCost() - $this->allocationRepository->getActiveAllocatedSumByPaymentId($payment->getId()));
+        $paymentFree = self::money((float) $payment->getNetCost() - $this->allocationRepository->getActiveAllocatedSumByPaymentId($payment->getId()));
 
         if ($amount > $paymentFree) {
             throw new ValidationException([], 'Недостаточно свободных средств на поступлении');
@@ -147,17 +188,72 @@ readonly class AllocationService
             ->setServiceId($serviceId)
             ->setCreatedBy($userId);
 
+        if ($correction?->getGroupId() && $correction->getReason()) {
+            $allocation->withCorrection($correction->getReason(), $correction->getGroupId());
+        }
+
         return $this->allocationRepository->create($allocation);
     }
 
     /**
      * @throws ValidationException
      */
+    public function reallocate(
+        AllocationEntity $original,
+        PaymentEntity $payment,
+        ClaimEntity $target,
+        string $reason,
+        int $userId,
+    ): AllocationEntity
+    {
+        if ($original->getPaymentId() !== $payment->getId() || $original->getClaimId() === $target->getId()
+            || trim($reason) === '' || mb_strlen($reason) > 255) {
+            throw new ValidationException([], 'Укажите другое начисление и причину перераспределения');
+        }
+        $original->withCorrection(trim($reason), bin2hex(random_bytes(16)));
+        $this->reverse($original, $userId);
+        $result = $this->store($payment, $target, (float) $original->getAmount(), $userId, $original);
+        $this->syncPaid($target);
+
+        return $result;
+    }
+
+    /** Освобождаем последние списания, частично сохранённая сумма остаётся на исходном платеже. */
+    public function releaseExcess(ClaimEntity $claim, PaymentCollection $payments): void
+    {
+        $excess = Kopecks::from($this->getPaid($claim)) - Kopecks::from((float) $claim->getCost());
+        if ($excess <= 0) {
+            return;
+        }
+        $sources = [];
+        foreach ($payments as $payment) {
+            $sources[$payment->getId()] = $payment;
+        }
+        $group = bin2hex(random_bytes(16));
+        $active = $this->allocationRepository->getActiveByClaimId($claim->getId());
+        foreach (array_reverse($active->getIterator()->getArrayCopy()) as $row) {
+            $row->withCorrection('Уменьшение начисления', $group);
+            $this->reverse($row);
+            $excess -= Kopecks::from((float) $row->getAmount());
+            if ($excess < 0) {
+                $source = $sources[$row->getPaymentId()] ?? throw new ValidationException([], 'Не найден платёж');
+                $this->store($source, $claim, Kopecks::rubles(-$excess), null, $row);
+            }
+            if ($excess <= 0) {
+                break;
+            }
+        }
+        if ($excess > 0) {
+            throw new ValidationException([], 'Не удалось освободить переплату');
+        }
+        $this->syncPaid($claim);
+    }
+
     public function reverse(AllocationEntity $allocation, ?int $userId = null): AllocationEntity
     {
         // блокировка — факт начисления (период закрыт), у списания своей копии нет
         $claim = $this->claimService->getById($allocation->getClaimId());
-        if ($claim?->isLocked()) {
+        if (!$claim || $claim->isLocked() || $this->resolveInvoice($claim)?->isLocked()) {
             throw new ValidationException([], 'Период начисления закрыт, сторно невозможно');
         }
 
@@ -179,7 +275,7 @@ readonly class AllocationService
     {
         $allocations = $this->allocationRepository->getActiveByClaimId($claim->getId());
 
-        if ($allocations->isNotEmpty() && $claim->isLocked()) {
+        if ($claim->isLocked() || $this->resolveInvoice($claim)?->isLocked()) {
             throw new ValidationException([], 'Период начисления закрыт, сторно невозможно');
         }
 
@@ -217,30 +313,19 @@ readonly class AllocationService
     {
         $serviceId = self::resolveServiceId($claim);
 
-        $sorted = $payments->getIterator()->getArrayCopy();
-        usort($sorted, static function (PaymentEntity $p1, PaymentEntity $p2) {
-            $a = $p1->getPaidAt()?->getTimestamp() ?? PHP_INT_MAX;
-            $b = $p2->getPaidAt()?->getTimestamp() ?? PHP_INT_MAX;
-
-            if ($a !== $b) {
-                return $a <=> $b;
-            }
-
-            return $p1->getId() <=> $p2->getId();
-        });
-
+        $sorted = self::sorted($payments);
         $remaining = self::money($claimFreeAmount);
         $result    = new AllocationCollection();
         $accountId = $this->resolveInvoice($claim)?->getAccountId();
 
         foreach ($sorted as $payment) {
-            if ($remaining < self::KOPECK) {
+            if ($remaining <= 0) {
                 break;
             }
 
             $free = self::money($paymentFreeAmounts[$payment->getId()] ?? 0.0);
 
-            if ($free < self::KOPECK) {
+            if ($free <= 0) {
                 continue;
             }
 
@@ -287,7 +372,7 @@ readonly class AllocationService
     /** Деньги считаются в копейках: единственное место округления для списаний. */
     private static function money(float $value): float
     {
-        return round($value, 2);
+        return Kopecks::round($value);
     }
 
     /**

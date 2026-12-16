@@ -2,7 +2,6 @@
 
 namespace Core\Domains\Billing\Payment;
 
-use App\Models\Billing\Payment;
 use Core\Repositories\SearcherInterface;
 
 readonly class PaymentService
@@ -37,7 +36,7 @@ readonly class PaymentService
     {
         return $this->search(new PaymentSearcher()
             ->setAccountId($accountId)
-            ->addWhere(Payment::VERIFIED, SearcherInterface::EQUALS, true),
+            ->addWhere('verified', SearcherInterface::EQUALS, true),
         )->getItems();
     }
 }

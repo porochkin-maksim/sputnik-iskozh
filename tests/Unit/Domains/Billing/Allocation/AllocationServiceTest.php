@@ -26,7 +26,7 @@ class AllocationServiceTest extends TestCase
 
         $this->repository      = $this->createMock(AllocationRepositoryInterface::class);
         $this->claimService    = $this->createMock(ClaimService::class);
-        $this->service         = new AllocationService($this->repository, $this->claimService);
+        $this->service         = new AllocationService($this->repository, $this->claimService, $this->createMock(\Core\Domains\Billing\Invoice\InvoiceService::class));
     }
 
     public function test_allocate_throws_when_amount_not_positive(): void
@@ -122,7 +122,8 @@ class AllocationServiceTest extends TestCase
 
     public function test_reverse_marks_allocation_reversed_by_user(): void
     {
-        $allocation = (new AllocationEntity())->setId(1)->setAmount(100.0);
+        $allocation = (new AllocationEntity())->setId(1)->setClaimId(10)->setAmount(100.0);
+        $this->claimService->method('getById')->with(10)->willReturn($this->makeClaim(id: 10));
 
         $this->repository->expects($this->once())->method('markReversed')
             ->with($this->callback(fn(AllocationEntity $a) => $a->isReversed() && $a->getReversedBy() === 7))
@@ -136,7 +137,8 @@ class AllocationServiceTest extends TestCase
 
     public function test_reverse_without_user_keeps_reverser_empty(): void
     {
-        $allocation = (new AllocationEntity())->setId(1)->setAmount(100.0);
+        $allocation = (new AllocationEntity())->setId(1)->setClaimId(10)->setAmount(100.0);
+        $this->claimService->method('getById')->with(10)->willReturn($this->makeClaim(id: 10));
 
         $this->repository->method('markReversed')->willReturnArgument(0);
 

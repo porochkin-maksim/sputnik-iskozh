@@ -76,6 +76,7 @@ class ExportPaymentToODataSyncTest extends TestCase
             $this->transactionService,
             $this->createMock(OptionService::class),
             new ODataConfigService(),
+            $this->createMock(\Core\Contracts\EventDispatcherInterface::class),
         );
 
         \lc::reset();

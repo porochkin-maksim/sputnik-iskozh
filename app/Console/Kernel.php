@@ -1,4 +1,4 @@
-<?php
+<?php declare(strict_types=1);
 
 namespace App\Console;
 
@@ -13,6 +13,10 @@ class Kernel extends ConsoleKernel
     {
         $schedule->command('cache:clear-all')->dailyAt('03:00');
         $schedule->command('schedule:clear-cache')->dailyAt('03:00');
+
+        $schedule->command('billing:reconcile')->dailyAt('04:15')
+            ->appendOutputTo($this->scheduleLogPath('billing-reconcile'))
+            ->onFailure(static fn() => \Illuminate\Support\Facades\Log::critical('Расхождения в биллинге, проверьте billing:reconcile'));
 
         $this->scheduleQueues($schedule);
         $this->scheduleLocksCleanup($schedule);

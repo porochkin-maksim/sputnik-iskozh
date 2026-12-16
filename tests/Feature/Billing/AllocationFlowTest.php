@@ -38,6 +38,192 @@ class AllocationFlowTest extends FeatureTestCase
         $this->account = Account::factory()->create();
     }
 
+    public function test_missing_kopeck_rolls_back_all_writes(): void
+    {
+        $claim = $this->makeClaim($this->makeInvoice(), 2.0);
+        $this->makePayment(1.13);
+        try {
+            app(AllocateCommand::class)->execute($claim->id, 1.14);
+            $this->fail('Списание должно было откатиться');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('billing_allocations', 0);
+            $this->assertDatabaseCount('billing_events', 0);
+            $this->assertSame(0.0, $this->paidOf($claim));
+            $this->assertSame(1.13, $this->balance());
+        }
+    }
+
+    public function test_zero_quantity_and_last_kopeck(): void
+    {
+        $invoice = $this->makeInvoice();
+        $zero = $this->makeClaim($invoice, 300.0);
+        $zero->update(['quantity' => 0]);
+        $first = $this->makeClaim($invoice, 1.12);
+        $last = $this->makeClaim($invoice, 0.01);
+        $this->makePayment(1.13);
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id);
+        $this->assertSame(0.0, (float) $zero->refresh()->cost);
+        $this->assertSame(1.12, $this->paidOf($first));
+        $this->assertSame(0.01, $this->paidOf($last));
+    }
+
+    public function test_bank_replay_keeps_original_date_and_one_receipt(): void
+    {
+        $invoice = $this->makeInvoice();
+        $this->makeClaim($invoice, 50.0);
+        $row = new \Core\Domains\Billing\Events\ImportPaymentData(
+            $invoice->id, 70.0, $this->account->id, 'Банк', 'bank', '001', '42', '2026-01-03',
+        );
+        $input = new \Core\App\Billing\Payment\SaveImportPaymentsInput([$row]);
+        $command = app(\Core\App\Billing\Payment\SaveImportPaymentsCommand::class);
+        $command->execute($input);
+        $command->execute($input);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseHas('billing_events', ['kind' => 'receipt', 'accounting_date' => '2026-01-03']);
+        $this->assertSame(20.0, $this->balance());
+        $user = \App\Models\User::factory()->create();
+        $debit = app(\Core\App\Billing\Payment\RecordPaymentDebitCommand::class);
+        $payment = Payment::query()->sole();
+        $debit->execute($payment->id, 'refund', 10.0, 'bank-123', 'Возврат переплаты', $user->id);
+        $this->assertSame(10.0, $this->balance());
+        $this->assertSame(70.0, $payment->refresh()->cost);
+        try {
+            $debit->execute($payment->id, 'refund', 10.01, 'bank-124', 'Сверх остатка', $user->id);
+            $this->fail('Возврат сверх остатка должен быть отклонён');
+        } catch (ValidationException) {
+            $this->assertSame(10.0, $this->balance());
+        }
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
+    public function test_two_transfers_preserve_exact_debt(): void
+    {
+        $first = $this->makeInvoice();
+        $second = $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $third = $this->makeInvoice(Carbon::parse('2028-01-01'));
+        foreach ([$first, $second, $third] as $invoice) {
+            $invoice->update(['service_id' => null]);
+            Service::factory()->create(['period_id' => $invoice->period_id, 'type' => ServiceTypeEnum::DEBT->value]);
+        }
+        $claim = $this->makeClaim($first, 300.0);
+        $this->makePayment(199.0);
+        app(AllocateCommand::class)->execute($claim->id, 199.0);
+        $user = \App\Models\User::factory()->create();
+        foreach ([$first, $second] as $invoice) {
+            app(\Core\App\Billing\Period\ClosePeriodCommand::class)->execute($invoice->period_id, $user->id);
+        }
+        app(RecalcClaimsPaidCommand::class)->execute($third->id);
+        $debt = Claim::query()->where('invoice_id', $third->id)->sole();
+        $this->assertSame(101.0, (float) $debt->cost);
+        $this->assertSame($claim->service_id, $debt->original_service_id);
+    }
+
+    public function test_reallocation_keeps_payment_and_reverses_original_dimensions_in_current_month(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-15'));
+        $invoice = $this->makeInvoice();
+        $fee = $this->makeClaim($invoice, 6000.0);
+        $electric = $this->makeClaim($invoice, 3000.0, ServiceTypeEnum::ELECTRIC_TARIFF);
+        $roads = $this->makeClaim($invoice, 1000.0, ServiceTypeEnum::TARGET_FEE);
+        $payment = $this->makePayment(10000.0, Carbon::now());
+        $allocate = app(AllocateCommand::class);
+        $allocate->execute($fee->id, 6000.0);
+        $allocate->execute($electric->id, 3000.0);
+        $original = Allocation::query()->where('claim_id', $electric->id)->sole();
+        $this->travelTo(Carbon::parse('2026-02-15'));
+        $user = \App\Models\User::factory()->create();
+        $move = app(\Core\App\Billing\Allocation\ReallocateCommand::class);
+        try {
+            $move->execute($original->id, $roads->id, 'Превышение лимита', $user->id);
+            $this->fail('Нельзя перенести 3000 на начисление 1000');
+        } catch (ValidationException) {
+            $this->assertNull($original->refresh()->reversed_at);
+            $this->assertDatabaseCount('billing_events', 2);
+        }
+        app(ReverseAllocationCommand::class)->execute($original->id, $user->id);
+        $allocate->execute($electric->id, 2000.0);
+        $allocate->execute($roads->id, 1000.0);
+        $this->assertSame(1000.0, $this->balance());
+        $this->assertSame(9000.0, $this->allocatedFrom($payment));
+        $this->assertDatabaseHas('billing_events', ['kind' => 'reversal', 'amount' => -3000, 'accounting_date' => '2026-02-15']);
+        $this->assertDatabaseHas('billing_events', ['kind' => 'allocation', 'amount' => 2000, 'accounting_date' => '2026-02-15']);
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('billing:turnover', ['month' => '2026-02']));
+        $this->assertStringContainsString('-1000.00', \Illuminate\Support\Facades\Artisan::output());
+        $other = $this->makeClaim($invoice, 1000.0, ServiceTypeEnum::OTHER);
+        $source = Allocation::query()->where('claim_id', $roads->id)->sole();
+        $moved = $move->execute($source->id, $other->id, 'Исправление услуги', $user->id);
+        $this->assertSame($payment->id, $moved->getPaymentId());
+        $events = \Illuminate\Support\Facades\DB::table('billing_events')->where('reason', 'Исправление услуги')->get();
+        $this->assertCount(2, $events);
+        $this->assertSame($events[0]->group_id, $events[1]->group_id);
+        $this->assertSame(1000.0, $this->balance());
+    }
+
+    public function test_closing_without_debt_service_rolls_back(): void
+    {
+        $invoice = $this->makeInvoice();
+        $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $this->makeClaim($invoice, 0.01);
+        $user = \App\Models\User::factory()->create();
+        Service::query()->where('type', ServiceTypeEnum::DEBT->value)->update(['type' => ServiceTypeEnum::OTHER->value]);
+        try {
+            app(\Core\App\Billing\Period\ClosePeriodCommand::class)->execute($invoice->period_id, $user->id);
+            $this->fail('Отсутствие услуги DEBT должно остановить закрытие');
+        } catch (ValidationException) {
+            $this->assertDatabaseHas('periods', ['id' => $invoice->period_id, 'is_closed' => false]);
+            $this->assertDatabaseHas('invoices', ['id' => $invoice->id, 'is_locked' => false]);
+            $this->assertDatabaseCount('claims', 1);
+        }
+    }
+
+    public function test_cash_receipt_and_multiple_allocations_rollback_together(): void
+    {
+        $invoice = $this->makeInvoice();
+        $first = $this->makeClaim($invoice, 100.57);
+        $last = $this->makeClaim($invoice, 0.43);
+        $user = \App\Models\User::factory()->create();
+        $command = app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class);
+        $rows = [['claim_id' => $first->id, 'amount' => 100.57], ['claim_id' => $last->id, 'amount' => 0.44]];
+        try {
+            $command->execute($this->account->id, 101.0, $rows, $user->id);
+            $this->fail('Операция должна была откатиться');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('payments', 0);
+            $this->assertDatabaseCount('billing_events', 0);
+            $this->assertSame(0.0, $this->paidOf($first));
+        }
+        $rows[1]['amount'] = 0.43;
+        $command->execute($this->account->id, 101.0, $rows, $user->id);
+        $this->assertSame(0.0, $this->balance());
+        $this->assertDatabaseCount('billing_events', 3);
+    }
+
+    public function test_monthly_preview_balances_receipts_and_later_reversals(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-10'));
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 3000.0, ServiceTypeEnum::ELECTRIC_TARIFF);
+        $user = \App\Models\User::factory()->create();
+        app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class)->execute(
+            $this->account->id, 4000.0, [['claim_id' => $claim->id, 'amount' => 3000.0]], $user->id,
+        );
+        $preview = static function (string $month): array {
+            \Illuminate\Support\Facades\Artisan::call('billing:preview-month', ['month' => $month]);
+
+            return json_decode(\Illuminate\Support\Facades\Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        };
+        $january = $preview('2026-01');
+        $this->assertSame(100000, $january['accounts'][$this->account->id]['closing']);
+        $this->travelTo(Carbon::parse('2026-02-10'));
+        app(ReverseAllocationCommand::class)->execute(Allocation::query()->sole()->id, $user->id);
+        $this->assertSame($january['sha256'], $preview('2026-01')['sha256']);
+        $february = $preview('2026-02');
+        $this->assertSame(100000, $february['accounts'][$this->account->id]['opening']);
+        $this->assertSame(400000, $february['accounts'][$this->account->id]['closing']);
+        $this->assertSame(-300000, $february['distributions'][0]['amount']);
+        $this->assertSame([], $february['receipts_and_debits']);
+    }
+
     public function test_allocate_writes_allocation_and_paid_from_balance(): void
     {
         $invoice = $this->makeInvoice();

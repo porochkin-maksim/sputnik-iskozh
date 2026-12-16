@@ -13,15 +13,12 @@ readonly class DeletePaymentCommand
         private AllocationRepositoryInterface $allocationRepository,
         private PaymentService               $paymentService,
         private InvoiceService               $invoiceService,
-        private ExportPaymentToODataCommand  $odataExportCommand,
+        private \Core\Domains\Billing\Payment\PaymentOdataDocumentRepositoryInterface $documents,
     )
     {
     }
 
     /**
-     * Порядок важен: сначала проверки, затем удаление из 1С, затем удаление платежа.
-     * Если 1С не удалось очистить, платёж остаётся — иначе документ в 1С потеряется.
-     *
      * @throws ValidationException
      */
     public function execute(int $paymentId): bool
@@ -30,9 +27,15 @@ readonly class DeletePaymentCommand
             throw new ValidationException([], 'Нельзя удалить платёж - по нему есть распределение по услугам');
         }
 
-        $this->odataExportCommand->deleteForPayment($paymentId);
+        $payment = $this->paymentService->getById($paymentId);
+        if (!$payment) {
+            return false;
+        }
+        if ($payment->isVerified() || $this->documents->getByPaymentId($paymentId)) {
+            throw new ValidationException([], 'Подтверждённые и выгруженные платежи нельзя удалять');
+        }
 
-        $invoiceId = $this->paymentService->getById($paymentId)?->getInvoiceId();
+        $invoiceId = $payment->getInvoiceId();
 
         $result = $this->paymentService->deleteById($paymentId);
 

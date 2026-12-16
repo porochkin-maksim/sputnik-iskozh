@@ -50,25 +50,16 @@ class DeletePaymentCommandTest extends TestCase
             $this->allocationRepository,
             $this->paymentService,
             $this->invoiceService,
-            new ExportPaymentToODataCommand(
-                $this->api,
-                $this->repository,
-                $this->paymentService,
-                $this->createMock(\Core\Domains\Billing\Transaction\TransactionService::class),
-                $this->createMock(\Core\Domains\Option\OptionService::class),
-                new ODataConfigService(),
-            ),
+            $this->repository,
         );
     }
 
-    public function test_exported_payment_is_deleted_from_1c_and_database(): void
+    public function test_exported_payment_cannot_be_deleted(): void
     {
-        $this->allocationRepository->method('hasActiveByPaymentId')->willReturn(false);
-
-        $this->api->expects($this->once())->method('deleteDocument')->with($this->anything(), 'ref-1');
-        $this->paymentService->expects($this->once())->method('deleteById')->with(self::PAYMENT_ID)->willReturn(true);
-
-        $this->assertTrue($this->command->execute(self::PAYMENT_ID));
+        $this->api->expects($this->never())->method('deleteDocument');
+        $this->paymentService->expects($this->never())->method('deleteById');
+        $this->expectException(ValidationException::class);
+        $this->command->execute(self::PAYMENT_ID);
     }
 
     public function test_allocated_payment_is_rejected_before_touching_1c(): void

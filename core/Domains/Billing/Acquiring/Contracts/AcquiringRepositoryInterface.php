@@ -14,6 +14,10 @@ interface AcquiringRepositoryInterface
 
     public function getById(?int $id): ?AcquiringEntity;
 
+    public function lockById(int $id): ?AcquiringEntity;
+
+    public function cancelPending(int $id): bool;
+
     public function getByIds(array $ids): AcquiringSearchResponse;
 
     public function deleteById(?int $id): bool;

@@ -36,19 +36,43 @@ readonly class HandleSubmitWebhookCommand
     {
         $acquiring = $this->acquiringService->getById($acquiringId);
 
-        if ($acquiring === null || $this->providerGateway->makeHash($acquiring) !== $hash || ! $acquiring->getStatus()?->isProcess()) {
+        if ($acquiring === null || $this->providerGateway->makeHash($acquiring) !== $hash) {
             return false;
         }
 
-        if ( ! $this->providerGateway->isPaid($acquiring)) {
+        if ($acquiring->getPaymentId() !== null) {
+            return $acquiring->getStatus()?->isPaid() === true;
+        }
+        if (!$acquiring->getStatus()?->isProcess() || !$this->providerGateway->isPaid($acquiring)) {
             return false;
         }
 
         $this->dbService->beginTransaction();
 
         try {
+            $locked = $this->acquiringService->lockById($acquiringId);
+            if (!$locked || $locked->getInvoiceId() !== $acquiring->getInvoiceId()
+                || $locked->getAmount() !== $acquiring->getAmount()
+                || $locked->getProvider() !== $acquiring->getProvider()
+                || $locked->getData() !== $acquiring->getData()) {
+                $this->dbService->rollBack();
+
+                return false;
+            }
+            if ($locked->getPaymentId() !== null || !$locked->getStatus()?->isProcess()) {
+                $this->dbService->commit();
+
+                return $locked->getPaymentId() !== null && $locked->getStatus()?->isPaid() === true;
+            }
+            $acquiring = $locked;
             $invoice = $this->invoiceService->getById($acquiring->getInvoiceId());
+            if (!$invoice?->getAccountId()) {
+                $this->dbService->rollBack();
+
+                return false;
+            }
             $payment = $this->paymentFactory->makeDefault()
+                ->setData(['source_key' => 'acquiring:' . $acquiringId, 'channel' => 'acquiring'])
                 ->setName(sprintf('Оплата через "%s"', $acquiring->getProvider()?->name()))
                 ->setInvoiceId($acquiring->getInvoiceId())
                 ->setCost($acquiring->getAmount())

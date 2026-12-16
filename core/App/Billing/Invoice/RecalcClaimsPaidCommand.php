@@ -2,6 +2,7 @@
 
 namespace Core\App\Billing\Invoice;
 
+use Core\Domains\Billing\Kopecks;
 use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\Contracts\AccountLockInterface;
 use Core\Domains\Account\AccountIdEnum;
@@ -18,8 +19,6 @@ use Core\Domains\Billing\Period\PeriodService;
 
 readonly class RecalcClaimsPaidCommand
 {
-    private const float KOPECK = 0.01;
-
     public function __construct(
         private InvoiceService       $invoiceService,
         private ClaimService         $claimService,
@@ -47,7 +46,7 @@ readonly class RecalcClaimsPaidCommand
                     ->setLimit(1),
             )->getItems()->first();
 
-            if ($invoice === null) {
+            if ($invoice === null || $invoice->isLocked()) {
                 continue;
             }
 
@@ -64,14 +63,7 @@ readonly class RecalcClaimsPaidCommand
     public function execute(int $invoiceId, bool $redistribute = true): void
     {
         $invoice = $this->findInvoice($invoiceId);
-        if ($invoice === null) {
-            return;
-        }
-
-        // расходные счета (OUTCOME) не требуют оплаты — сразу полностью оплачены, списаний у них нет
-        if ($invoice->getType() === InvoiceTypeEnum::OUTCOME) {
-            $this->recalcOutcome($invoice);
-
+        if ($invoice === null || $invoice->isLocked()) {
             return;
         }
 
@@ -80,10 +72,15 @@ readonly class RecalcClaimsPaidCommand
         $this->accountLock->exclusive($accountId, function () use ($invoiceId, $accountId, $redistribute): void {
             // под замком счёт перечитывается: прочитанное снаружи могло устареть
             $invoice = $this->findInvoice($invoiceId);
-            if ($invoice === null) {
+            if ($invoice === null || $invoice->isLocked()) {
                 return;
             }
 
+            if ($invoice->getType() === InvoiceTypeEnum::OUTCOME) {
+                $this->recalcOutcome($invoice);
+
+                return;
+            }
             $claims = $this->recalcCosts($invoiceId);
 
             foreach ($claims as $claim) {
@@ -112,8 +109,14 @@ readonly class RecalcClaimsPaidCommand
         $claims = $this->claimService->getByInvoiceIdSorted($invoiceId)->sortByServiceTypes();
 
         foreach ($claims as $claim) {
-            $claim->setQuantity($claim->getQuantity() ? : 1.00);
-            $claim->setCost((float) $claim->getTariff() * (float) $claim->getQuantity());
+            if ($claim->isLocked()) {
+                throw new \Core\Exceptions\ValidationException([], 'Начисление заблокировано');
+            }
+            if ($claim->getOriginalClaimId() !== null) {
+                continue;
+            }
+            $claim->setQuantity($claim->getQuantity() ?? 1.00);
+            $claim->setCost(Kopecks::round((float) $claim->getTariff() * (float) $claim->getQuantity()));
         }
 
         return $claims;
@@ -148,14 +151,13 @@ readonly class RecalcClaimsPaidCommand
     {
         $allocated = $this->allocationService->getPaid($claim);
 
-        if ($claim->isLocked() || $allocated - (float) $claim->getCost() < self::KOPECK) {
+        if ($claim->isLocked() || Kopecks::from($allocated) <= Kopecks::from((float) $claim->getCost())) {
             $claim->setPaid($allocated);
 
             return;
         }
 
-        $this->allocationService->reverseByClaim($claim);
-        $this->allocationService->allocateFifo($claim, $this->paymentService->getVerifiedByAccount($accountId));
+        $this->allocationService->releaseExcess($claim, $this->paymentService->getVerifiedByAccount($accountId));
     }
 
     private function recalcInvoice(InvoiceEntity $invoice, ClaimCollection $claims): void
@@ -171,6 +173,8 @@ readonly class RecalcClaimsPaidCommand
             }
         }
 
+        $totalCost = Kopecks::round($totalCost);
+        $totalPaid = Kopecks::round($totalPaid);
         if ($invoice->getAccountId() === AccountIdEnum::SNT->value) {
             $rounding    = 0.0;
             $invoiceCost = round($totalCost, 2);

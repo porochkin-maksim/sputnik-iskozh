@@ -83,6 +83,7 @@ readonly class PaymentResource extends AbstractResource
                 'edit' => $access->can(PermissionEnum::PAYMENTS_EDIT) && ! $period?->isClosed() && ! $hasAcquiring && ! $isLocked,
                 'drop' => $access->can(PermissionEnum::PAYMENTS_DROP) && ! $period?->isClosed() && ! $hasAcquiring && ! $isLocked,
             ],
+            'debited'          => $this->payment->getDebited(),
             'allocated'        => $allocated,
             'unallocated'      => $this->payment->getUnallocatedSum(),
             'historyUrl'       => $this->payment->getId()

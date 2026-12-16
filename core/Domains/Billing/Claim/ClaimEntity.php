@@ -2,6 +2,7 @@
 
 namespace Core\Domains\Billing\Claim;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Invoice\InvoiceEntity;
 use Core\Domains\Billing\Service\ServiceEntity;
 use Core\Domains\Common\Traits\TimestampsTrait;
@@ -160,7 +161,7 @@ class ClaimEntity
             return null;
         }
 
-        return $this->getCost() - $this->getPaid();
+        return Kopecks::rubles(Kopecks::from($this->getCost()) - Kopecks::from($this->getPaid()));
     }
 
     public function getService(): ?ServiceEntity

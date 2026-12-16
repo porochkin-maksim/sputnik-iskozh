@@ -3,7 +3,8 @@
 namespace Core\App\Billing\Payment;
 
 use Core\App\Billing\Payment\Validator\CreatePublicPaymentValidator;
-use App\Jobs\Billing\NotifyAboutNewUnverifiedPaymentJob;
+use Core\Domains\Billing\Events\UnverifiedPaymentCreated;
+use Core\Contracts\EventDispatcherInterface;
 use Core\Contracts\DbServiceInterface;
 use Core\Domains\Account\AccountService;
 use Core\Domains\Billing\Invoice\InvoiceService;
@@ -23,6 +24,7 @@ readonly class CreatePublicPaymentCommand
         private AccountService               $accountService,
         private InvoiceService               $invoiceService,
         private CreatePublicPaymentValidator $validator,
+        private EventDispatcherInterface $events,
     )
     {
     }
@@ -79,7 +81,7 @@ readonly class CreatePublicPaymentCommand
 
             $this->fileService->storePaymentFiles($files, $payment->getId());
 
-            dispatch(new NotifyAboutNewUnverifiedPaymentJob($payment->getId()))->afterCommit();
+            $this->events->dispatch(new UnverifiedPaymentCreated($payment->getId()));
         });
     }
 }

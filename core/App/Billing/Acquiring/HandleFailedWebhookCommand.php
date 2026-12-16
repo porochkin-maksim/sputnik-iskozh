@@ -2,7 +2,6 @@
 
 namespace Core\App\Billing\Acquiring;
 
-use Core\Domains\Billing\Acquiring\Enums\StatusEnum;
 use Core\Domains\Billing\Acquiring\Services\AcquiringService;
 use Core\Domains\Billing\Acquiring\Services\ProviderGateway;
 
@@ -23,9 +22,6 @@ readonly class HandleFailedWebhookCommand
             return false;
         }
 
-        $acquiring->setStatus(StatusEnum::CANCELED);
-        $this->acquiringService->save($acquiring);
-
-        return true;
+        return $this->acquiringService->cancelPending($acquiringId);
     }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Console\Commands\Billing;
 
+use App\Models\Billing\Allocation;
+use App\Models\Billing\Payment;
+use App\Repositories\Billing\BillingLedger;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -56,8 +59,40 @@ class MigrateAllocations extends Command
 
         DB::beginTransaction();
 
-        $transferred = $this->transfer();
-        $failed      = $this->reportProblems('Сверка не сошлась, перенос отменён', $this->reconcile());
+        try {
+            $activated = DB::table('billing_state')->where('id', 1)->lockForUpdate()->value('activated_at');
+            if ($activated && DB::table('billing_events')->exists()) {
+                if ($pending) {
+                    $this->error('После переключения появились новые старые транзакции');
+                    DB::rollBack();
+
+                    return self::FAILURE;
+                }
+                DB::rollBack();
+
+                return $this->call('billing:reconcile');
+            }
+
+            $transferred = $this->transfer();
+            if (!$activated || $transferred > 0 || DB::table('payments')->where('verified', true)->exists()) {
+                foreach (Payment::query()->where('verified', true)->lazyById() as $payment) {
+                    BillingLedger::receipt($payment, true);
+                }
+                foreach (Allocation::query()->whereNull('reversed_at')->lazyById() as $allocation) {
+                    BillingLedger::allocation($allocation, true);
+                }
+                if ($this->call('billing:reconcile', ['--migration' => true]) !== self::SUCCESS) {
+                    DB::rollBack();
+
+                    return self::FAILURE;
+                }
+                DB::table('billing_state')->where('id', 1)->update(['activated_at' => now()]);
+            }
+            $failed = $this->reportProblems('Сверка не сошлась, перенос отменён', $this->reconcile());
+        } catch (\Throwable $error) {
+            DB::rollBack();
+            throw $error;
+        }
 
         if ($failed || $dryRun) {
             DB::rollBack();
@@ -123,7 +158,7 @@ class MigrateAllocations extends Command
             'INSERT INTO billing_allocations
                     (account_id, payment_id, claim_id, claim_name, service_id, amount, source_transaction_id, created_at)
              SELECT p.account_id, tx.payment_id, tx.claim_id, c.name,
-                    COALESCE(c.original_service_id, c.service_id), tx.cost, tx.id, COALESCE(tx.created_at, NOW())
+                    COALESCE(c.original_service_id, c.service_id), tx.cost, tx.id, tx.created_at
              ' . self::PENDING,
         );
     }

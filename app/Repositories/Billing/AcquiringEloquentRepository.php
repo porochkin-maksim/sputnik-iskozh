@@ -52,6 +52,21 @@ class AcquiringEloquentRepository implements AcquiringRepositoryInterface
         return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
     }
 
+    public function lockById(int $id): ?AcquiringEntity
+    {
+        $model = Acquiring::query()->lockForUpdate()->find($id);
+
+        return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
+    }
+
+    public function cancelPending(int $id): bool
+    {
+        return Acquiring::query()->whereKey($id)
+            ->whereNull('payment_id')
+            ->where('status', \Core\Domains\Billing\Acquiring\Enums\StatusEnum::PROCESS->value)
+            ->update(['status' => \Core\Domains\Billing\Acquiring\Enums\StatusEnum::CANCELED->value]) === 1;
+    }
+
     public function getByIds(array $ids): AcquiringSearchResponse
     {
         return $this->search($this->getEmptySearcher()->setIds($ids));
@@ -60,7 +75,7 @@ class AcquiringEloquentRepository implements AcquiringRepositoryInterface
     public function save(AcquiringEntity $acquiring): AcquiringEntity
     {
         /** @var Acquiring|null $model */
-        $model = $this->getModelById($acquiring->getId());
+        $model = $acquiring->getId() ? Acquiring::query()->findOrFail($acquiring->getId()) : null;
         /** @var Acquiring $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($acquiring, $model);
         $model->save();

@@ -2,9 +2,6 @@
 
 namespace Core\Domains\Billing\Debt;
 
-use App\Models\Billing\Claim;
-use App\Models\Billing\Invoice;
-use App\Models\Billing\Period;
 use Core\Domains\Billing\Claim\ClaimCollection;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimSearcher;
@@ -40,8 +37,8 @@ readonly class DebtMigrationService
         $period = $this->periodService->search(
             PeriodSearcher::make()
                 ->setIsClosed(true)
-                ->addWhere(Period::END_AT, SearcherInterface::LT, $currentPeriod->getStartAt())
-                ->setSortOrderProperty(Period::END_AT, SearcherInterface::SORT_ORDER_DESC)
+                ->addWhere('end_at', SearcherInterface::LT, $currentPeriod->getStartAt())
+                ->setSortOrderProperty('end_at', SearcherInterface::SORT_ORDER_DESC)
                 ->setLimit(1),
         )->getItems()->first();
 
@@ -69,7 +66,7 @@ readonly class DebtMigrationService
                 ->setInvoiceId($previousInvoice->getId()),
         )->getItems()
             ->map(static fn(ClaimEntity $claim) => $claim->setInvoice($previousInvoice))
-            ->filter(static fn(ClaimEntity $claim) => $claim->getDelta());
+            ->filter(static fn(ClaimEntity $claim) => $claim->getDelta() > 0);
 
         if ($oldDebts->isEmpty()) {
             return $result;
@@ -85,7 +82,7 @@ readonly class DebtMigrationService
 
         $openInvoices = $this->invoiceService->search(
             InvoiceSearcher::make()
-                ->addWhereIn(Invoice::PERIOD_ID, $openPeriodIds)
+                ->addWhereIn('period_id', $openPeriodIds)
                 ->setAccountId($invoice->getAccountId())
                 ->setType(InvoiceTypeEnum::REGULAR),
         )->getItems();
@@ -95,9 +92,9 @@ readonly class DebtMigrationService
 
             $alreadyMigrated = $this->claimService->search(
                 ClaimSearcher::make()
-                    ->addWhereIn(Claim::INVOICE_ID, $openInvoiceIds)
-                    ->addWhereIn(Claim::ORIGINAL_CLAIM_ID, $oldDebtIds)
-                    ->addWhere(Claim::ORIGINAL_SERVICE_ID, SearcherInterface::IS_NOT_NULL),
+                    ->addWhereIn('invoice_id', $openInvoiceIds)
+                    ->addWhereIn('original_claim_id', $oldDebtIds)
+                    ->addWhere('original_service_id', SearcherInterface::IS_NOT_NULL),
             )->getItems()
                 ->map(static fn(ClaimEntity $c) => $c->getOriginalClaimId())
                 ->toArray();

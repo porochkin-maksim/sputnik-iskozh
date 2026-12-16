@@ -20,7 +20,6 @@ use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\App\Billing\Allocation\AllocateCommand;
 use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Payment\DeletePaymentCommand;
-use Core\App\Billing\Payment\ExportPaymentToODataCommand;
 use Core\App\Billing\Payment\LinkPaymentCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Account\AccountIdEnum;
@@ -65,7 +64,6 @@ class PaymentManageController extends Controller
         private readonly AllocateCommand           $allocateCommand,
         private readonly AllocateAllCommand        $allocateAllCommand,
         private readonly RecalcClaimsPaidCommand   $recalcClaimsPaidCommand,
-        private readonly ExportPaymentToODataCommand $odataExportCommand,
         private readonly DeletePaymentCommand        $deletePaymentCommand,
     )
     {
@@ -127,7 +125,7 @@ class PaymentManageController extends Controller
 
                 return $payment
                     ->setAllocatedSum($allocated)
-                    ->setUnallocatedSum(round((float) $payment->getCost() - $allocated, 2))
+                    ->setUnallocatedSum(round((float) $payment->getNetCost() - $allocated, 2))
                 ;
             });
         }
@@ -248,15 +246,12 @@ class PaymentManageController extends Controller
             $request->getStringOrNull('comment'),
             $request->getIntOrNull('account_id'),
             $request->getBool('verified'),
+            $request->getStringOrNull('paidAt'),
+            lc::user()->getId(),
         );
 
         if ($payment === null) {
             abort(404);
-        }
-
-        if ($request->getStringOrNull('paidAt')) {
-            $payment->setPaidAt($request->getStringOrNull('paidAt'));
-            $this->paymentService->save($payment);
         }
 
         if ($request->allFiles()) {
@@ -360,7 +355,7 @@ class PaymentManageController extends Controller
 
         $rows = [];
         foreach ($payments as $payment) {
-            $free = round((float) $payment->getCost() - ($allocated[$payment->getId()] ?? 0.0), 2);
+            $free = round((float) $payment->getNetCost() - ($allocated[$payment->getId()] ?? 0.0), 2);
             if ($free > 0) {
                 $rows[] = new PaymentFreeAmountResource($payment, $free);
             }
@@ -411,15 +406,7 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        if ($paymentId) {
-            $this->odataExportCommand->exportPayment($paymentId);
-
-            return response()->json(['success' => true, 'message' => 'Платёж выгружен в 1С']);
-        }
-
-        $this->odataExportCommand->exportPending();
-
-        return response()->json(['success' => true, 'message' => 'Невыгруженные документы отправлены в 1С']);
+        return response()->json(['success' => false, 'message' => 'Старый экспорт в 1С отключён после перехода на распределения'], 409);
     }
 
     /**
@@ -450,7 +437,7 @@ class PaymentManageController extends Controller
             $rows[]    = new AllocationResource($allocation, $invoiceIdByClaim[$allocation->getClaimId()] ?? null);
         }
 
-        $free = round((float) $payment->getCost() - $allocated, 2);
+        $free = round((float) $payment->getNetCost() - $allocated, 2);
         if ($free > 0) {
             $rows[] = new PaymentFreeAmountResource($payment, $free);
         }

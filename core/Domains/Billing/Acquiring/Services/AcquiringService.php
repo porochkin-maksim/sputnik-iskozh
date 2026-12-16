@@ -31,6 +31,16 @@ readonly class AcquiringService
         return $this->acquiringRepository->getById($id);
     }
 
+    public function lockById(int $id): ?AcquiringEntity
+    {
+        return $this->acquiringRepository->lockById($id);
+    }
+
+    public function cancelPending(int $id): bool
+    {
+        return $this->acquiringRepository->cancelPending($id);
+    }
+
     public function search(AcquiringSearcher $searcher): AcquiringSearchResponse
     {
         return $this->acquiringRepository->search($searcher);

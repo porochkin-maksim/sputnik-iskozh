@@ -2,6 +2,7 @@
 
 namespace Core\App\Billing\Allocation;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Contracts\AccountLockInterface;
 use Core\Domains\Billing\Allocation\AllocationService;
 use Core\Domains\Billing\Allocation\BalanceService;
@@ -15,8 +16,6 @@ use Core\Exceptions\ValidationException;
 
 readonly class AllocateAllCommand
 {
-    private const float KOPECK = 0.01;
-
     public function __construct(
         private AllocationService    $allocationService,
         private BalanceService       $balanceService,
@@ -39,12 +38,13 @@ readonly class AllocateAllCommand
     public function execute(int $accountId, ?int $userId = null, ?int $invoiceId = null): void
     {
         $this->accountLock->exclusive($accountId, function () use ($accountId, $userId, $invoiceId): void {
-            $balance = $this->balanceService->getBalance($accountId);
-            if ($balance < self::KOPECK) {
+            $balance = Kopecks::from($this->balanceService->getBalance($accountId));
+            if ($balance <= 0) {
                 return;
             }
 
             $payments = $this->paymentService->getVerifiedByAccount($accountId);
+            $pool = $this->allocationService->prepareFifo($payments);
 
             foreach ($this->getPayableInvoices($accountId, $invoiceId) as $invoice) {
                 $claims = $this->claimService->getByInvoiceIdSorted($invoice->getId())->sortByServiceTypes();
@@ -54,8 +54,8 @@ readonly class AllocateAllCommand
                         continue;
                     }
 
-                    $balance -= $this->allocationService->allocateFifo($claim->setInvoice($invoice), $payments, null, $userId);
-                    if ($balance < self::KOPECK) {
+                    $balance -= Kopecks::from($this->allocationService->allocateFifo($claim->setInvoice($invoice), $payments, null, $userId, $pool));
+                    if ($balance <= 0) {
                         return;
                     }
                 }

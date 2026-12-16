@@ -30,6 +30,8 @@ class SyncPeriodServicesCommandTest extends TestCase
     private RecalcClaimsPaidCommand   $claimsPaidCommand;
     private SyncPeriodServicesCommand $command;
 
+    private \Core\App\Billing\Claim\DeleteClaimCommand $deleteClaim;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,6 +49,7 @@ class SyncPeriodServicesCommandTest extends TestCase
             $this->accountService,
             $this->serviceService,
             $this->claimsPaidCommand,
+            $this->deleteClaim = $this->createMock(\Core\App\Billing\Claim\DeleteClaimCommand::class),
         );
     }
 
@@ -81,8 +84,8 @@ class SyncPeriodServicesCommandTest extends TestCase
         $this->stubInvoices([$invoice]);
         $this->stubClaims([$orphanedClaim]);
 
-        $this->claimService->expects($this->once())
-            ->method('deleteById')
+        $this->deleteClaim->expects($this->once())
+            ->method('execute')
             ->with(1)
             ->willReturn(true)
         ;
@@ -110,7 +113,7 @@ class SyncPeriodServicesCommandTest extends TestCase
         $this->stubInvoices([$invoice]);
         $this->stubClaims([$debtClaim]);
 
-        $this->claimService->expects($this->never())->method('deleteById');
+        $this->deleteClaim->expects($this->never())->method('execute');
 
         $result = $this->command->execute(5);
 
@@ -134,7 +137,7 @@ class SyncPeriodServicesCommandTest extends TestCase
         $this->stubInvoices([$invoice]);
         $this->stubClaims([$paidClaim]);
 
-        $this->claimService->expects($this->never())->method('deleteById');
+        $this->deleteClaim->expects($this->never())->method('execute');
 
         $result = $this->command->execute(5);
 
@@ -189,7 +192,7 @@ class SyncPeriodServicesCommandTest extends TestCase
         $this->stubInvoices([$invoice]);
         $this->stubClaims([$existingClaim]);
 
-        $this->claimService->expects($this->never())->method('deleteById');
+        $this->deleteClaim->expects($this->never())->method('execute');
         $this->claimService->expects($this->never())->method('save');
 
         $result = $this->command->execute(5);

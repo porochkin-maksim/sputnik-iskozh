@@ -23,7 +23,7 @@ class AllocationServiceFifoTest extends TestCase
         parent::setUp();
 
         $this->repository     = $this->createMock(AllocationRepositoryInterface::class);
-        $this->service        = new AllocationService($this->repository, $this->createMock(ClaimService::class));
+        $this->service        = new AllocationService($this->repository, $this->createMock(ClaimService::class), $this->createMock(\Core\Domains\Billing\Invoice\InvoiceService::class));
     }
 
     public function test_planFifo_allocates_across_multiple_payments_in_paid_at_order(): void

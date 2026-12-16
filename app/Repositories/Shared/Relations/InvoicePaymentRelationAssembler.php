@@ -54,6 +54,7 @@ readonly class InvoicePaymentRelationAssembler
             ->setInvoiceId($data->{PaymentModel::INVOICE_ID})
             ->setAccountId($data->{PaymentModel::ACCOUNT_ID})
             ->setCost($data->{PaymentModel::COST})
+            ->setDebited((float) ($data->debited ?? 0))
             ->setModerated($data->{PaymentModel::MODERATED})
             ->setVerified($data->{PaymentModel::VERIFIED})
             ->setComment($data->{PaymentModel::COMMENT})

@@ -59,10 +59,39 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
         return $this->search($this->getEmptySearcher()->setIds($ids));
     }
 
+    public function deleteById(?int $id): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(static function () use ($id): bool {
+            $claim = Claim::query()->lockForUpdate()->find($id);
+            if (!$claim) {
+                return false;
+            }
+            self::assertOpen($claim->invoice_id, $claim);
+            \App\Models\Billing\Allocation::query()->where('claim_id', $id)->whereNotNull('reversed_at')
+                ->update(['claim_id' => null]);
+
+            return (bool) $claim->delete();
+        });
+    }
+
+    private static function assertOpen(int $invoiceId, ?Claim $claim): void
+    {
+        $invoice = Invoice::query()->lockForUpdate()->find($invoiceId);
+        if (!$invoice || $invoice->is_locked || $claim?->is_locked || ($claim && $claim->invoice_id !== $invoiceId)) {
+            throw new \Core\Exceptions\ValidationException([], 'Изменение закрытого начисления или перенос между счетами запрещены');
+        }
+    }
+
     public function save(ClaimEntity $claim): ClaimEntity
     {
+        return \Illuminate\Support\Facades\DB::transaction(fn() => $this->saveOpen($claim));
+    }
+
+    private function saveOpen(ClaimEntity $claim): ClaimEntity
+    {
         /** @var Claim|null $model */
-        $model = $this->getModelById($claim->getId());
+        $model = $claim->getId() ? Claim::query()->lockForUpdate()->findOrFail($claim->getId()) : null;
+        self::assertOpen($claim->getInvoiceId(), $model);
         /** @var Claim $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($claim, $model);
         $model->save();

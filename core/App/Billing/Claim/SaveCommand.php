@@ -2,6 +2,7 @@
 
 namespace Core\App\Billing\Claim;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimFactory;
 use Core\Domains\Billing\Claim\ClaimService;
@@ -49,13 +50,17 @@ readonly class SaveCommand
             return null;
         }
 
+        if ($claim->getOriginalClaimId() !== null || $claim->isLocked() || $claim->getInvoiceId() !== $invoiceId) {
+            throw new ValidationException([], 'Начисление заблокировано или принадлежит другому счёту');
+        }
+
         $claim
             ->setName($name)
             ->setTariff($tariff ? : $cost)
             ->setQuantity($quantity)
         ;
 
-        $claim->setCost((float) $claim->getTariff() * (float) $claim->getQuantity());
+        $claim->setCost(Kopecks::round((float) $claim->getTariff() * ($claim->getQuantity() ?? 1.0)));
 
         $saved = $this->claimService->save($claim);
 

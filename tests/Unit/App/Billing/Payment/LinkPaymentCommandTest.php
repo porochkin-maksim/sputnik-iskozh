@@ -94,15 +94,12 @@ class LinkPaymentCommandTest extends TestCase
         $this->command->execute(5, 'Test', 1000.0, 'comment', 11);
     }
 
-    public function test_execute_allows_cost_not_below_allocated_sum(): void
+    public function test_confirmed_amount_is_immutable_even_when_covered(): void
     {
         $this->paymentService->method('getById')->willReturn($this->makeSavedPayment());
-        $this->allocationRepository->method('getActiveAllocatedSumByPaymentId')->willReturn(700.0);
-        $this->paymentService->expects($this->once())->method('save')->willReturnArgument(0);
-
-        $payment = $this->command->execute(5, 'Test', 700.0, 'comment', 10);
-
-        $this->assertSame(700.0, $payment->getCost());
+        $this->paymentService->expects($this->never())->method('save');
+        $this->expectException(ValidationException::class);
+        $this->command->execute(5, 'Test', 700.0, 'comment', 10);
     }
 
     private function makeSavedPayment(): PaymentEntity

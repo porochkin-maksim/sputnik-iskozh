@@ -68,8 +68,16 @@ class InvoiceEloquentRepository implements InvoiceRepositoryInterface
 
     public function save(InvoiceEntity $invoice): InvoiceEntity
     {
+        return \Illuminate\Support\Facades\DB::transaction(fn() => $this->saveOpen($invoice));
+    }
+
+    private function saveOpen(InvoiceEntity $invoice): InvoiceEntity
+    {
         /** @var Invoice|null $model */
-        $model = $this->getModelById($invoice->getId());
+        $model = $invoice->getId() ? Invoice::query()->lockForUpdate()->findOrFail($invoice->getId()) : null;
+        if ($model?->is_locked || \App\Models\Billing\Period::query()->whereKey($invoice->getPeriodId())->sharedLock()->value('is_closed')) {
+            throw new \Core\Exceptions\ValidationException([], 'Изменение закрытого счёта запрещено');
+        }
         /** @var Invoice $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($invoice, $model);
         $model->save();

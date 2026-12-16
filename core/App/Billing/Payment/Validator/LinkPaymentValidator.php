@@ -19,7 +19,7 @@ readonly class LinkPaymentValidator
 
         if ($cost === null) {
             $errors['cost'][] = 'Укажите «Сумма»';
-        } elseif ($cost < 0) {
+        } elseif ($cost <= 0 || \Core\Domains\Billing\Kopecks::round($cost) !== $cost) {
             $errors['cost'][] = '«Сумма» должна быть больше 0';
         }
 

@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
 use App\Services\Money\MoneyService;
-use Core\App\Billing\Allocation\AllocateCommand;
+use Core\App\Billing\Payment\TreasuryPaymentCommand;
 use Core\App\CounterHistory\CreateCounterClaimCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Account\AccountRepositoryInterface;
@@ -13,8 +13,6 @@ use Core\Domains\Account\AccountSearcher;
 use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
-use Core\Domains\Billing\Payment\PaymentFactory;
-use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\Billing\Period\PeriodEntity;
 use Core\Domains\Billing\Period\PeriodService;
 use Core\Domains\Counter\CounterFactory;
@@ -31,15 +29,13 @@ class TreasuryController extends Controller
     public function __construct(
         private readonly AccountRepositoryInterface $accountRepository,
         private readonly InvoiceService             $invoiceService,
-        private readonly PaymentService             $paymentService,
-        private readonly PaymentFactory             $paymentFactory,
         private readonly PeriodService              $periodService,
         private readonly BalanceService             $balanceService,
         private readonly CounterService             $counterService,
         private readonly CounterFactory             $counterFactory,
         private readonly CounterHistoryService      $counterHistoryService,
         private readonly CounterHistoryFactory      $counterHistoryFactory,
-        private readonly AllocateCommand            $allocateCommand,
+        private readonly TreasuryPaymentCommand     $treasuryPayment,
         private readonly CreateCounterClaimCommand  $createCounterClaimCommand,
     )
     {
@@ -254,29 +250,8 @@ class TreasuryController extends Controller
             return response()->json(['message' => 'Неверные параметры'], 422);
         }
 
-        $paymentId = null;
-
-        if ($amount > 0) {
-            $payment = $this->paymentFactory->makeDefault();
-            $payment
-                ->setAccountId($accountId)
-                ->setCost($amount)
-                ->setVerified(true)
-                ->setModerated(true)
-            ;
-            $payment   = $this->paymentService->save($payment);
-            $paymentId = $payment->getId();
-        }
-
         try {
-            foreach ($allocations as $alloc) {
-                $claimId     = (int) ($alloc['claim_id'] ?? 0);
-                $allocAmount = (float) ($alloc['amount'] ?? 0);
-                if ($claimId <= 0 || $allocAmount <= 0) {
-                    continue;
-                }
-                $this->allocateCommand->execute($claimId, $allocAmount, lc::user()->getId());
-            }
+            $paymentId = $this->treasuryPayment->execute($accountId, $amount, $allocations, lc::user()->getId());
         }
         catch (ValidationException $e) {
             return response()->json(['message' => $e->getMessage()], 422);

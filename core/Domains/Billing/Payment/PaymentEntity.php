@@ -16,6 +16,7 @@ class PaymentEntity
     private ?int            $id             = null;
     private ?int            $invoiceId      = null;
     private ?int            $accountId      = null;
+    private float           $debited       = 0.0;
     private ?float          $cost           = null;
     private ?bool           $moderated      = null;
     private ?bool           $verified       = null;
@@ -65,6 +66,23 @@ class PaymentEntity
         $this->accountId = $accountId;
 
         return $this;
+    }
+
+    public function setDebited(float $amount): static
+    {
+        $this->debited = $amount;
+
+        return $this;
+    }
+
+    public function getDebited(): float
+    {
+        return $this->debited;
+    }
+
+    public function getNetCost(): float
+    {
+        return \Core\Domains\Billing\Kopecks::round((float) $this->cost - $this->debited);
     }
 
     public function getCost(): ?float

@@ -2,6 +2,7 @@
 
 namespace Core\Domains\Billing\Allocation;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Payment\PaymentService;
 
 readonly class BalanceService
@@ -21,23 +22,26 @@ readonly class BalanceService
             return 0.0;
         }
 
-        $verifiedTotal = $payments->getTotalCost();
+        $verifiedTotal = 0;
+        foreach ($payments as $payment) {
+            $verifiedTotal += Kopecks::from((float) $payment->getNetCost());
+        }
         $allocated     = $this->allocationRepository->getActiveAllocatedSumByAccountId($accountId);
 
-        return round($verifiedTotal - $allocated, 2);
+        return Kopecks::rubles($verifiedTotal - Kopecks::from($allocated));
     }
 
     public function getFreeAmount(int $paymentId): float
     {
         $payment = $this->paymentService->getById($paymentId);
 
-        if ($payment === null) {
+        if (!$payment?->isVerified()) {
             return 0.0;
         }
 
-        $cost = (float) ($payment->getCost() ?? 0.0);
+        $cost = $payment->getNetCost();
         $allocated = $this->allocationRepository->getActiveAllocatedSumByPaymentId($paymentId);
 
-        return $cost - $allocated;
+        return Kopecks::rubles(Kopecks::from($cost) - Kopecks::from($allocated));
     }
 }

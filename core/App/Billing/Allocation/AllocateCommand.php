@@ -2,6 +2,7 @@
 
 namespace Core\App\Billing\Allocation;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Contracts\AccountLockInterface;
 use Core\Domains\Billing\Allocation\AllocationService;
 use Core\Domains\Billing\Claim\ClaimService;
@@ -10,8 +11,6 @@ use Core\Exceptions\ValidationException;
 
 readonly class AllocateCommand
 {
-    private const float KOPECK = 0.01;
-
     public function __construct(
         private AllocationService    $allocationService,
         private ClaimService         $claimService,
@@ -27,27 +26,27 @@ readonly class AllocateCommand
      *
      * @throws ValidationException
      */
-    public function execute(int $claimId, float $amount, ?int $userId = null): void
+    public function execute(int $claimId, float $amount, ?int $userId = null, ?int $expectedAccountId = null): void
     {
-        if ($amount <= 0) {
+        if ($amount <= 0 || Kopecks::round($amount) !== $amount) {
             throw new ValidationException([], 'Сумма оплаты должна быть положительной');
         }
 
         $claim     = $this->claimService->getById($claimId);
         $accountId = $claim ? $this->claimService->getAccountId($claim) : null;
-        if ($claim === null || $accountId === null) {
+        if ($claim === null || $accountId === null || ($expectedAccountId !== null && $accountId !== $expectedAccountId)) {
             throw new ValidationException([], 'Услуга не найдена');
         }
 
         $this->accountLock->exclusive($accountId, function () use ($claimId, $accountId, $amount, $userId): void {
             // под замком начисление перечитывается: прочитанное снаружи могло устареть
             $claim = $this->claimService->getById($claimId);
-            if ($claim === null || $claim->isLocked()) {
+            if ($claim === null || $claim->isLocked() || $this->claimService->getAccountId($claim) !== $accountId) {
                 throw new ValidationException([], 'Период закрыт, редактирование невозможно');
             }
 
-            $remaining = (float) $claim->getCost() - $this->allocationService->getPaid($claim);
-            if ($amount - $remaining >= self::KOPECK) {
+            $remaining = Kopecks::from((float) $claim->getCost()) - Kopecks::from($this->allocationService->getPaid($claim));
+            if (Kopecks::from($amount) > $remaining) {
                 throw new ValidationException([], 'Сумма оплаты превышает остаток по услуге');
             }
 
@@ -58,7 +57,7 @@ readonly class AllocateCommand
                 $userId,
             );
 
-            if ($amount - $allocated >= self::KOPECK) {
+            if (Kopecks::from($amount) !== Kopecks::from($allocated)) {
                 throw new ValidationException([], 'Недостаточно свободных средств на счету');
             }
         });

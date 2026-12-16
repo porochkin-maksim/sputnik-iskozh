@@ -50,7 +50,7 @@ class BalanceServiceTest extends TestCase
 
     public function test_getFreeAmount_returns_cost_minus_active_allocations(): void
     {
-        $payment = (new PaymentEntity())->setId(5)->setCost(1000.0);
+        $payment = (new PaymentEntity())->setId(5)->setCost(1000.0)->setVerified(true);
         $this->paymentService->method('getById')->with(5)->willReturn($payment);
         $this->repository->method('getActiveAllocatedSumByPaymentId')->with(5)->willReturn(400.0);
 

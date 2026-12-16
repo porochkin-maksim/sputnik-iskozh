@@ -22,7 +22,7 @@ readonly class AllocationEloquentMapper implements RepositoryDataMapperInterface
             Allocation::SERVICE_ID                => $entity->getServiceId(),
             Allocation::SOURCE_TRANSACTION_ID     => $entity->getSourceTransactionId(),
             Allocation::CREATED_BY                => $entity->getCreatedBy(),
-            Allocation::CREATED_AT                => $entity->getCreatedAt(),
+            Allocation::CREATED_AT                => $entity->getCreatedAt() ?? ($entity->getSourceTransactionId() === null ? now() : null),
             Allocation::REVERSED_AT               => $entity->getReversedAt(),
             Allocation::REVERSED_BY               => $entity->getReversedBy(),
         ]);

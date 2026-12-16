@@ -42,8 +42,7 @@ class HandleFailedWebhookCommandTest extends TestCase
         ;
 
         $this->acquiringService->expects($this->once())
-            ->method('save')
-            ->with($this->callback(fn(AcquiringEntity $e) => $e->getStatus() === StatusEnum::CANCELED))
+            ->method('cancelPending')->with(1)->willReturn(true)
         ;
 
         $result = $this->command->execute(1, 'hash');

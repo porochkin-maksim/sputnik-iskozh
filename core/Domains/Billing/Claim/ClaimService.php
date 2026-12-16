@@ -2,7 +2,6 @@
 
 namespace Core\Domains\Billing\Claim;
 
-use App\Models\Billing\Claim;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Repositories\SearcherInterface;
 
@@ -78,7 +77,7 @@ readonly class ClaimService
         return $this->search(new ClaimSearcher()
             ->setInvoiceId($invoiceId)
             ->setWithService()
-            ->setSortOrderProperty(Claim::SERVICE_ID, SearcherInterface::SORT_ORDER_ASC),
+            ->setSortOrderProperty('service_id', SearcherInterface::SORT_ORDER_ASC),
         )->getItems();
     }
 
@@ -89,7 +88,7 @@ readonly class ClaimService
     {
         return $this->search(new ClaimSearcher()
             ->setWithService()
-            ->addWhere(Claim::INVOICE_ID, SearcherInterface::IN, $invoiceIds),
+            ->addWhere('invoice_id', SearcherInterface::IN, $invoiceIds),
         )->getItems();
     }
 }

@@ -19,6 +19,24 @@ class MigrateAllocationsTest extends FeatureTestCase
 
     private const string COMMAND = 'billing:migrate-allocations';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Facades\DB::table('billing_state')->update(['activated_at' => null]);
+    }
+
+    public function test_unknown_date_is_preserved_and_activation_is_atomic(): void
+    {
+        $this->makePaidClaim(100.0);
+        Transaction::query()->update(['created_at' => null]);
+        $this->artisan(self::COMMAND, ['--dry-run' => true])->assertSuccessful();
+        $this->assertDatabaseHas('billing_state', ['activated_at' => null]);
+        $this->assertDatabaseCount('billing_events', 0);
+        $this->artisan(self::COMMAND, ['--force' => true])->assertSuccessful();
+        $this->assertDatabaseHas('billing_events', ['kind' => 'opening_allocation', 'accounting_date' => null]);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
     public function test_migrates_allocation_transactions_to_billing_allocations(): void
     {
         $invoice = Invoice::factory()->create();
@@ -255,7 +273,13 @@ class MigrateAllocationsTest extends FeatureTestCase
 
     private function makeClaim(Invoice $invoice, float $paid, array $attributes = []): Claim
     {
+        $invoice->increment('paid', $paid);
+        if ($invoice->type === InvoiceTypeEnum::OUTCOME->value) {
+            $invoice->update(['cost' => $paid]);
+        }
+
         return Claim::factory()->create([
+            Claim::COST => $paid,
             Claim::INVOICE_ID => $invoice->id,
             Claim::PAID       => $paid,
             ...$attributes,

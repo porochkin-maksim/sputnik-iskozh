@@ -23,6 +23,11 @@ readonly class PeriodService
         return $this->periodRepository->getById($id);
     }
 
+    public function lockForClosing(int $id): ?PeriodEntity
+    {
+        return $this->periodRepository->lockForClosing($id);
+    }
+
     public function save(PeriodEntity $period): PeriodEntity
     {
         return $this->periodRepository->save($period);

@@ -60,6 +60,7 @@ class HandleSubmitWebhookCommandTest extends TestCase
         $acquiring->setStatus(StatusEnum::PROCESS);
         $acquiring->setProvider(ProviderEnum::VTB);
 
+        $this->acquiringService->expects($this->once())->method('lockById')->with(1)->willReturn($acquiring);
         $invoice = new InvoiceEntity;
         $invoice->setId(10)->setAccountId(100);
 
@@ -116,6 +117,19 @@ class HandleSubmitWebhookCommandTest extends TestCase
         $result = $this->command->execute(1, 'valid-hash');
 
         $this->assertTrue($result);
+    }
+
+    public function test_parallel_callback_observes_first_receipt_after_lock(): void
+    {
+        $pending = (new AcquiringEntity())->setId(1)->setStatus(StatusEnum::PROCESS)->setAmount(100.0);
+        $paid = (clone $pending)->setStatus(StatusEnum::PAID)->setPaymentId(99);
+        $this->acquiringService->method('getById')->willReturn($pending);
+        $this->acquiringService->method('lockById')->willReturn($paid);
+        $this->providerGateway->method('makeHash')->willReturn('hash');
+        $this->providerGateway->method('isPaid')->willReturn(true);
+        $this->paymentService->expects($this->never())->method('save');
+        $this->dbService->expects($this->once())->method('commit');
+        $this->assertTrue($this->command->execute(1, 'hash'));
     }
 
     public function test_execute_returns_false_when_not_found(): void

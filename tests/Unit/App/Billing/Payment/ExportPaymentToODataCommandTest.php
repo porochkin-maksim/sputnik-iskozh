@@ -61,6 +61,7 @@ class ExportPaymentToODataCommandTest extends TestCase
             $this->transactionService,
             $this->optionService,
             $this->configService,
+            app(\Core\Contracts\EventDispatcherInterface::class),
         );
 
         \lc::reset();

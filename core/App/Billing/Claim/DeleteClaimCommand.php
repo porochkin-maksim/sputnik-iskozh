@@ -32,7 +32,7 @@ readonly class DeleteClaimCommand
 
         $accountId = $this->claimService->getAccountId($claim);
         if ($accountId === null) {
-            return $this->claimService->deleteById($claimId);
+            throw new ValidationException([], 'Не определён лицевой счёт начисления');
         }
 
         return $this->accountLock->exclusive($accountId, function () use ($claimId): bool {

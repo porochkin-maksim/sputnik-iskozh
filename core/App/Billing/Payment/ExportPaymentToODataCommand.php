@@ -2,7 +2,8 @@
 
 namespace Core\App\Billing\Payment;
 
-use App\Jobs\Billing\NotifyAboutODataExportErrorJob;
+use Core\Domains\Billing\Events\PaymentExportFailed;
+use Core\Contracts\EventDispatcherInterface;
 use App\Services\OData\ODataConfigService;
 use Carbon\Carbon;
 use Core\Contracts\ODataGatewayInterface;
@@ -39,6 +40,7 @@ readonly class ExportPaymentToODataCommand
         private TransactionService                      $transactionService,
         private OptionService                           $optionService,
         private ODataConfigService                      $configService,
+        private EventDispatcherInterface $events,
     )
     {
     }
@@ -159,7 +161,7 @@ readonly class ExportPaymentToODataCommand
             $this->repository->save($doc);
 
             if ( ! $wasError) {
-                dispatch(new NotifyAboutODataExportErrorJob($doc->getId()))->afterCommit();
+                $this->events->dispatch(new PaymentExportFailed($doc->getId()));
             }
         }
     }

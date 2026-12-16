@@ -168,7 +168,8 @@ class MigrateDebtsForRegularInvoiceCommandTest extends TestCase
                 $this->assertSame(99, $claim->getOriginalClaimId());
                 $this->assertSame(1, $claim->getOriginalServiceId());
                 $this->assertSame(10, $claim->getInvoiceId());
-                $this->assertSame(3.0, $claim->getQuantity());
+                $this->assertSame(1.0, $claim->getQuantity());
+                $this->assertSame(300.0, $claim->getTariff());
                 $this->assertSame(300.0, $claim->getCost());
 
                 return true;

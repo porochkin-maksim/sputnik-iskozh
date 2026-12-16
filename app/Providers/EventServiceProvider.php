@@ -36,6 +36,8 @@ class EventServiceProvider extends ServiceProvider
      * @var array<class-string, array<int, class-string>>
      */
     protected $listen = [
+        \Core\Domains\Billing\Events\PaymentExportFailed::class => [\App\Listeners\Billing\DispatchPaymentExportFailed::class],
+        \Core\Domains\Billing\Events\UnverifiedPaymentCreated::class => [\App\Listeners\Billing\DispatchUnverifiedPaymentCreated::class],
         Registered::class                         => [
             SendEmailVerificationNotification::class,
         ],

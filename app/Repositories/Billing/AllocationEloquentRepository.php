@@ -62,7 +62,11 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
         /** @var Allocation $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($allocation, null);
-        $model->save();
+        BillingLedger::assertReady();
+        \Illuminate\Support\Facades\DB::transaction(static function () use ($model, $allocation): void {
+            $model->save();
+            BillingLedger::allocation($model, false, $allocation->getReason(), $allocation->getGroupId());
+        });
 
         return $this->mapper->makeEntityFromRepositoryData($model);
     }
@@ -73,17 +77,28 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
             throw new \LogicException('Сторно возможно только для сохранённого и сторнированного списания');
         }
 
-        $updated = Allocation::query()
-            ->whereKey($allocation->getId())
-            ->whereNull(Allocation::REVERSED_AT)
-            ->update([
-                Allocation::REVERSED_AT => $allocation->getReversedAt(),
-                Allocation::REVERSED_BY => $allocation->getReversedBy(),
-            ]);
+        BillingLedger::assertReady();
+        \Illuminate\Support\Facades\DB::transaction(static function () use ($allocation): void {
+            $updated = Allocation::query()
+                ->whereKey($allocation->getId())
+                ->whereNull(Allocation::REVERSED_AT)
+                ->update([
+                    Allocation::REVERSED_AT => $allocation->getReversedAt(),
+                    Allocation::REVERSED_BY => $allocation->getReversedBy(),
+                ]);
 
-        if ($updated === 0) {
-            throw new \LogicException('Списание не найдено или уже сторнировано');
-        }
+            if ($updated === 0) {
+                throw new \LogicException('Списание не найдено или уже сторнировано');
+            }
+
+            BillingLedger::reversal(
+                $allocation->getId(),
+                $allocation->getReversedBy(),
+                $allocation->getReversedAt()->toDateString(),
+                $allocation->getReason(),
+                $allocation->getGroupId(),
+            );
+        });
 
         CacheLocator::LocalCache()->drop($this->cacheKey($allocation->getId()));
 
@@ -92,6 +107,8 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
     public function getActiveAllocatedSumByPaymentId(int $paymentId): float
     {
+        BillingLedger::assertReady();
+
         return (float) Allocation::query()
             ->where(Allocation::PAYMENT_ID, $paymentId)
             ->whereNull(Allocation::REVERSED_AT)
@@ -100,6 +117,8 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
     public function getActiveAllocatedSumByClaimId(int $claimId): float
     {
+        BillingLedger::assertReady();
+
         return (float) Allocation::query()
             ->where(Allocation::CLAIM_ID, $claimId)
             ->whereNull(Allocation::REVERSED_AT)
@@ -108,6 +127,8 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
     public function getActiveAllocatedSumByAccountId(int $accountId): float
     {
+        BillingLedger::assertReady();
+
         return (float) Allocation::query()
             ->where(Allocation::ACCOUNT_ID, $accountId)
             ->whereNull(Allocation::REVERSED_AT)
@@ -126,6 +147,8 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
     public function getActiveAllocatedSumsByPaymentIds(array $paymentIds): array
     {
+        BillingLedger::assertReady();
+
         return Allocation::query()
             ->whereIn(Allocation::PAYMENT_ID, $paymentIds)
             ->whereNull(Allocation::REVERSED_AT)

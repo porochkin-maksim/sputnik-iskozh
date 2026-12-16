@@ -41,7 +41,10 @@ class ClosePeriodCommandTest extends TestCase
         $this->serviceService          = $this->createMock(ServiceCatalogService::class);
         $this->recalcClaimsPaidCommand = $this->createMock(RecalcClaimsPaidCommand::class);
 
+        $database = $this->createMock(\Core\Contracts\DbServiceInterface::class);
+        $database->method('transaction')->willReturnCallback(static fn(callable $run) => $run());
         $this->command = new ClosePeriodCommand(
+            $database,
             $this->periodService,
             $this->invoiceService,
             $this->claimService,
@@ -54,8 +57,8 @@ class ClosePeriodCommandTest extends TestCase
 
     public function test_execute_keeps_real_service_for_debt_of_debt(): void
     {
-        $closingPeriod = (new PeriodEntity)->setId(2)->setName('2025')->setIsClosed(false);
-        $nextPeriod    = (new PeriodEntity)->setId(3)->setName('2026')->setIsClosed(false);
+        $closingPeriod = (new PeriodEntity)->setId(2)->setStartAt(\Carbon\Carbon::parse('2025-01-01'))->setName('2025')->setIsClosed(false);
+        $nextPeriod    = (new PeriodEntity)->setId(3)->setStartAt(\Carbon\Carbon::parse('2026-01-01'))->setName('2026')->setIsClosed(false);
 
         $closedInvoice = (new InvoiceEntity)->setId(20)->setAccountId(5)->setType(InvoiceTypeEnum::REGULAR);
         $nextInvoice   = (new InvoiceEntity)->setId(30)->setAccountId(5)->setType(InvoiceTypeEnum::REGULAR);
@@ -67,12 +70,12 @@ class ClosePeriodCommandTest extends TestCase
             ->setOriginalServiceId(1)
             ->setOriginalClaimId(50)
             ->setName('Членский взнос (долг за период 2024)')
-            ->setTariff(100.0)
+            ->setTariff(300.0)
             ->setCost(300.0)
-            ->setPaid(0.0)
+            ->setPaid(199.0)
         ;
 
-        $this->periodService->method('getById')->with(2)->willReturn($closingPeriod);
+        $this->periodService->method('lockForClosing')->with(2)->willReturn($closingPeriod);
         $this->periodService->method('getOpenPeriodsAsc')->willReturn(new PeriodCollection([$nextPeriod]));
 
         $closedResponse = new InvoiceSearchResponse;
@@ -90,6 +93,8 @@ class ClosePeriodCommandTest extends TestCase
         $this->claimService->expects($this->once())
             ->method('save')
             ->with($this->callback(function (ClaimEntity $claim) {
+                $this->assertSame(101.0, $claim->getTariff());
+                $this->assertSame(1.0, $claim->getQuantity());
                 $this->assertSame(11, $claim->getServiceId());
                 $this->assertSame(1, $claim->getOriginalServiceId());
                 $this->assertSame(99, $claim->getOriginalClaimId());
