@@ -43,6 +43,7 @@ readonly class CheckClaimForCounterChangeCommand
         private ClaimFactory          $claimFactory,
         private ClaimService          $claimService,
         private HistoryChangesService $historyChangesService,
+        private DeleteClaimCommand    $deleteClaimCommand,
     )
     {
     }
@@ -160,7 +161,7 @@ readonly class CheckClaimForCounterChangeCommand
         $claim->setCost(MoneyService::toFloat($deltaMoney));
         $claim = $this->claimService->save($claim);
 
-        $this->invoiceService->recalcInvoice($linkingInvoice->getId(), true, false);
+        $this->invoiceService->recalcInvoice($linkingInvoice->getId(), true);
 
         if ($hasChanges) {
             $message = sprintf(
@@ -191,9 +192,9 @@ readonly class CheckClaimForCounterChangeCommand
     {
         if ($claim) {
             $invoiceId = $claim->getInvoiceId();
-            $this->claimService->deleteById($claim->getId());
+            $this->deleteClaimCommand->execute($claim->getId());
             if ($invoiceId) {
-                $this->invoiceService->recalcInvoice($invoiceId, true, false);
+                $this->invoiceService->recalcInvoice($invoiceId, true);
             }
         }
     }

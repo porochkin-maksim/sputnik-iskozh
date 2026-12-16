@@ -42,6 +42,17 @@ readonly class ClaimService
         return $result;
     }
 
+    /** Лицевой счёт начисления — через его счёт (invoice). */
+    public function getAccountId(ClaimEntity $claim): ?int
+    {
+        return $this->invoiceService->getById($claim->getInvoiceId())?->getAccountId();
+    }
+
+    public function getPaidSumByInvoiceId(int $invoiceId): float
+    {
+        return $this->claimRepository->getPaidSumByInvoiceId($invoiceId);
+    }
+
     public function lockByPeriodId(int $periodId): void
     {
         $this->claimRepository->lockByPeriodId($periodId);

@@ -24,7 +24,7 @@ readonly class BalanceService
         $verifiedTotal = $payments->getTotalCost();
         $allocated     = $this->allocationRepository->getActiveAllocatedSumByAccountId($accountId);
 
-        return $verifiedTotal - $allocated;
+        return round($verifiedTotal - $allocated, 2);
     }
 
     public function getFreeAmount(int $paymentId): float

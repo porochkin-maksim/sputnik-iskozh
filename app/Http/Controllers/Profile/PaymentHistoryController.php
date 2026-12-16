@@ -7,12 +7,12 @@ use App\Http\Requests\DefaultRequest;
 use App\Http\Resources\Profile\Payments\PaymentHistoryResource;
 use App\Http\Resources\Shared\ResourseList;
 use App\Models\Billing\Payment;
+use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentEntity;
 use Core\Domains\Billing\Payment\PaymentSearcher;
 use Core\Domains\Billing\Payment\PaymentService;
-use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Repositories\SearcherInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +22,7 @@ class PaymentHistoryController extends Controller
     public function __construct(
         private readonly InvoiceService       $invoiceService,
         private readonly PaymentService       $paymentService,
-        private readonly TransactionService   $transactionService,
+        private readonly BalanceService       $balanceService,
     )
     {
     }
@@ -79,7 +79,7 @@ class PaymentHistoryController extends Controller
 
         $payments = array_slice($allPayments, $offset, $limit);
 
-        $balance = $this->transactionService->getBalanceByAccountId($accountId);
+        $balance = $this->balanceService->getBalance($accountId);
 
         return response()->json([
             'payments' => new ResourseList($payments, PaymentHistoryResource::class),

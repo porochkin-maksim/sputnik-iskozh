@@ -5,13 +5,13 @@ namespace Core\App\Billing\Payment;
 use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentFactory;
-use Core\Domains\Billing\Payment\PaymentTransactionService;
+use Core\Domains\Billing\Payment\PaymentService;
 
 readonly class SaveImportPaymentsCommand
 {
     public function __construct(
         private PaymentFactory            $paymentFactory,
-        private PaymentTransactionService $paymentTransactionService,
+        private PaymentService            $paymentService,
         private InvoiceService            $invoiceService,
         private RecalcClaimsPaidCommand   $recalcClaimsPaidCommand,
     )
@@ -40,7 +40,7 @@ readonly class SaveImportPaymentsCommand
                 ->setName($paymentData->name ?? 'Импортированный платёж')
             ;
 
-            $this->paymentTransactionService->saveWithTransaction($payment);
+            $this->paymentService->save($payment);
 
             $recalcInvoiceIds[$invoiceId] = $invoiceId;
         }

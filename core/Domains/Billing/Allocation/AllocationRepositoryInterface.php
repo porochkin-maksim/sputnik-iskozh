@@ -22,6 +22,19 @@ interface AllocationRepositoryInterface
 
     public function getActiveAllocatedSumByAccountId(int $accountId): float;
 
+    /** Действующие списания на начисление прямым запросом, мимо локального кэша. */
+    public function getActiveByClaimId(int $claimId): AllocationCollection;
+
+    /** Действующие списания из поступления прямым запросом, мимо локального кэша. */
+    public function getActiveByPaymentId(int $paymentId): AllocationCollection;
+
+    /**
+     * @param int[] $paymentIds
+     *
+     * @return array<int, float> сумма действующих списаний по id поступления
+     */
+    public function getActiveAllocatedSumsByPaymentIds(array $paymentIds): array;
+
     public function hasActiveByPaymentId(int $paymentId): bool;
 
     public function hasActiveByClaimId(int $claimId): bool;

@@ -32,7 +32,9 @@ use App\Repositories\HistoryChanges\HistoryChangesEloquentRepository;
 use App\Repositories\News\NewsEloquentRepository;
 use App\Repositories\Option\OptionEloquentRepository;
 use App\Repositories\User\UserEloquentRepository;
+use App\Services\Db\AccountLock;
 use App\Services\Mail\MailSender;
+use Core\Contracts\AccountLockInterface;
 use Core\Contracts\DbServiceInterface;
 use Core\Contracts\EventDispatcherInterface;
 use Core\Contracts\FileStorageInterface;
@@ -82,6 +84,7 @@ class BindingProvider extends ServiceProvider
         });
         $this->app->bind(MailSenderInterface::class, MailSender::class);
         $this->app->bind(DbServiceInterface::class, DbService::class);
+        $this->app->bind(AccountLockInterface::class, AccountLock::class);
         $this->app->bind(StringServiceInterface::class, StringService::class);
 
         $this->app->bind(ApiConfig::class, static function (): ApiConfig {

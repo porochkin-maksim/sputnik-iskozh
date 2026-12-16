@@ -10,7 +10,7 @@ use Core\Domains\Billing\Acquiring\Services\AcquiringService;
 use Core\Domains\Billing\Acquiring\Services\ProviderGateway;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentFactory;
-use Core\Domains\Billing\Payment\PaymentTransactionService;
+use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\HistoryChanges\Event;
 use Core\Domains\HistoryChanges\HistoryChangesService;
 use Core\Domains\HistoryChanges\HistoryType;
@@ -23,7 +23,7 @@ readonly class HandleSubmitWebhookCommand
         private DbServiceInterface         $dbService,
         private AcquiringService           $acquiringService,
         private ProviderGateway            $providerGateway,
-        private PaymentTransactionService  $paymentTransactionService,
+        private PaymentService             $paymentService,
         private PaymentFactory             $paymentFactory,
         private InvoiceService             $invoiceService,
         private RecalcClaimsPaidCommand    $recalcClaimsPaidCommand,
@@ -63,7 +63,7 @@ readonly class HandleSubmitWebhookCommand
                 ))
             ;
 
-            $payment = $this->paymentTransactionService->saveWithTransaction($payment);
+            $payment = $this->paymentService->save($payment);
 
             $this->historyChangesService->writeToHistory(
                 Event::COMMON,

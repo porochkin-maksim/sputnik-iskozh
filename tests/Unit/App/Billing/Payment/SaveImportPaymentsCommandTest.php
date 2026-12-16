@@ -9,13 +9,13 @@ use Core\Domains\Billing\Events\ImportPaymentData;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentEntity;
 use Core\Domains\Billing\Payment\PaymentFactory;
-use Core\Domains\Billing\Payment\PaymentTransactionService;
+use Core\Domains\Billing\Payment\PaymentService;
 use Tests\TestCase;
 
 class SaveImportPaymentsCommandTest extends TestCase
 {
     private PaymentFactory            $paymentFactory;
-    private PaymentTransactionService $paymentTransactionService;
+    private PaymentService $paymentService;
     private InvoiceService            $invoiceService;
     private RecalcClaimsPaidCommand   $recalcClaimsPaidCommand;
     private SaveImportPaymentsCommand $command;
@@ -24,13 +24,13 @@ class SaveImportPaymentsCommandTest extends TestCase
     {
         parent::setUp();
         $this->paymentFactory            = new PaymentFactory;
-        $this->paymentTransactionService = $this->createMock(PaymentTransactionService::class);
+        $this->paymentService = $this->createMock(PaymentService::class);
         $this->invoiceService            = $this->createMock(InvoiceService::class);
         $this->recalcClaimsPaidCommand   = $this->createMock(RecalcClaimsPaidCommand::class);
 
         $this->command = new SaveImportPaymentsCommand(
             $this->paymentFactory,
-            $this->paymentTransactionService,
+            $this->paymentService,
             $this->invoiceService,
             $this->recalcClaimsPaidCommand,
         );
@@ -38,8 +38,8 @@ class SaveImportPaymentsCommandTest extends TestCase
 
     public function test_execute_saves_valid_payments(): void
     {
-        $this->paymentTransactionService->expects($this->exactly(2))
-            ->method('saveWithTransaction')
+        $this->paymentService->expects($this->exactly(2))
+            ->method('save')
             ->with($this->callback(fn(PaymentEntity $p) => $p->isVerified() === true
                                                            && $p->isModerated() === true
                                                            && $p->getName() === 'Импортированный платёж'
@@ -57,8 +57,8 @@ class SaveImportPaymentsCommandTest extends TestCase
 
     public function test_execute_skips_invalid_data(): void
     {
-        $this->paymentTransactionService->expects($this->exactly(2))
-            ->method('saveWithTransaction')
+        $this->paymentService->expects($this->exactly(2))
+            ->method('save')
         ;
 
         $input = new SaveImportPaymentsInput([
@@ -75,7 +75,7 @@ class SaveImportPaymentsCommandTest extends TestCase
 
     public function test_execute_skips_all_invalid_data(): void
     {
-        $this->paymentTransactionService->expects($this->never())->method('saveWithTransaction');
+        $this->paymentService->expects($this->never())->method('save');
 
         $input = new SaveImportPaymentsInput([
             new ImportPaymentData(0, 1000.0),
@@ -87,7 +87,7 @@ class SaveImportPaymentsCommandTest extends TestCase
 
     public function test_execute_with_empty_input(): void
     {
-        $this->paymentTransactionService->expects($this->never())->method('saveWithTransaction');
+        $this->paymentService->expects($this->never())->method('save');
 
         $input = new SaveImportPaymentsInput([]);
 

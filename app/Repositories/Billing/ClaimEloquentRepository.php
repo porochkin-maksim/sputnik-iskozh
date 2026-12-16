@@ -82,4 +82,11 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
             ->whereHas(Claim::RELATION_INVOICE, static fn(Builder $query) => $query->where(Invoice::PERIOD_ID, $periodId))
             ->update([Claim::IS_LOCKED => true]);
     }
+
+    public function getPaidSumByInvoiceId(int $invoiceId): float
+    {
+        return (float) Claim::query()
+            ->where(Claim::INVOICE_ID, $invoiceId)
+            ->sum(Claim::PAID);
+    }
 }

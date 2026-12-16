@@ -11,6 +11,7 @@ use Core\Domains\Account\AccountSearcher;
 use Core\Domains\Account\AccountService;
 use Core\Domains\Billing\Acquiring\Services\AcquiringService;
 use Core\Domains\Billing\Invoice\InvoiceCollection;
+use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentCollection;
@@ -20,7 +21,6 @@ use Core\Domains\Billing\Period\PeriodSearcher;
 use Core\Domains\Billing\Period\PeriodService;
 use Core\Domains\Billing\Service\ServiceCatalogService;
 use Core\Domains\Billing\Service\ServiceSearcher;
-use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Repositories\SearcherInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +35,7 @@ class HomeController extends Controller
         private readonly PaymentService        $paymentService,
         private readonly AcquiringService      $acquiringService,
         private readonly AccountService        $accountService,
-        private readonly TransactionService    $transactionService,
+        private readonly BalanceService        $balanceService,
     )
     {
     }
@@ -141,7 +141,7 @@ class HomeController extends Controller
 
         $acquiringAvailable = $this->acquiringService->isAvailable();
         $account            = lc::account();
-        $accountBalance     = $this->transactionService->getBalanceByAccountId($accountId);
+        $accountBalance     = $this->balanceService->getBalance($accountId);
 
         return compact(
             'periods',

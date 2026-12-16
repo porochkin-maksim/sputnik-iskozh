@@ -114,6 +114,39 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
             ->sum(Allocation::AMOUNT);
     }
 
+    public function getActiveByClaimId(int $claimId): AllocationCollection
+    {
+        return $this->getActiveBy(Allocation::CLAIM_ID, $claimId);
+    }
+
+    public function getActiveByPaymentId(int $paymentId): AllocationCollection
+    {
+        return $this->getActiveBy(Allocation::PAYMENT_ID, $paymentId);
+    }
+
+    public function getActiveAllocatedSumsByPaymentIds(array $paymentIds): array
+    {
+        return Allocation::query()
+            ->whereIn(Allocation::PAYMENT_ID, $paymentIds)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->groupBy(Allocation::PAYMENT_ID)
+            ->selectRaw(Allocation::PAYMENT_ID . ', SUM(' . Allocation::AMOUNT . ') as total')
+            ->pluck('total', Allocation::PAYMENT_ID)
+            ->map(static fn($total) => (float) $total)
+            ->all();
+    }
+
+    private function getActiveBy(string $column, int $id): AllocationCollection
+    {
+        return $this->mapper->makeEntityFromRepositoryDatas(
+            Allocation::query()
+                ->where($column, $id)
+                ->whereNull(Allocation::REVERSED_AT)
+                ->orderBy(Allocation::ID)
+                ->get(),
+        );
+    }
+
     public function hasActiveByPaymentId(int $paymentId): bool
     {
         return Allocation::query()

@@ -5,19 +5,18 @@ namespace App\Http\Controllers\Treasury;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
 use App\Services\Money\MoneyService;
+use Core\App\Billing\Allocation\AllocateCommand;
 use Core\App\CounterHistory\CreateCounterClaimCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Account\AccountRepositoryInterface;
 use Core\Domains\Account\AccountSearcher;
+use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Payment\PaymentFactory;
 use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\Billing\Period\PeriodEntity;
 use Core\Domains\Billing\Period\PeriodService;
-use Core\Domains\Billing\Transaction\TransactionFactory;
-use Core\Domains\Billing\Transaction\TransactionService;
-use Core\App\Billing\Payment\PayCommand;
 use Core\Domains\Counter\CounterFactory;
 use Core\Domains\Counter\CounterService;
 use Core\Domains\CounterHistory\CounterHistoryFactory;
@@ -35,13 +34,12 @@ class TreasuryController extends Controller
         private readonly PaymentService             $paymentService,
         private readonly PaymentFactory             $paymentFactory,
         private readonly PeriodService              $periodService,
-        private readonly TransactionService         $transactionService,
-        private readonly TransactionFactory         $transactionFactory,
+        private readonly BalanceService             $balanceService,
         private readonly CounterService             $counterService,
         private readonly CounterFactory             $counterFactory,
         private readonly CounterHistoryService      $counterHistoryService,
         private readonly CounterHistoryFactory      $counterHistoryFactory,
-        private readonly PayCommand                 $payCommand,
+        private readonly AllocateCommand            $allocateCommand,
         private readonly CreateCounterClaimCommand  $createCounterClaimCommand,
     )
     {
@@ -69,7 +67,7 @@ class TreasuryController extends Controller
             $accounts[] = [
                 'id'      => $account->getId(),
                 'number'  => $account->getNumber(),
-                'balance' => $this->transactionService->getBalanceByAccountId($account->getId()),
+                'balance' => $this->balanceService->getBalance($account->getId()),
             ];
         }
 
@@ -268,13 +266,6 @@ class TreasuryController extends Controller
             ;
             $payment   = $this->paymentService->save($payment);
             $paymentId = $payment->getId();
-
-            $remainder = $this->transactionFactory->makeDefault()
-                ->setPaymentId($paymentId)
-                ->setClaimId(null)
-                ->setCost($amount)
-            ;
-            $this->transactionService->save($remainder);
         }
 
         try {
@@ -284,7 +275,7 @@ class TreasuryController extends Controller
                 if ($claimId <= 0 || $allocAmount <= 0) {
                     continue;
                 }
-                $this->payCommand->payClaim($claimId, $allocAmount);
+                $this->allocateCommand->execute($claimId, $allocAmount, lc::user()->getId());
             }
         }
         catch (ValidationException $e) {

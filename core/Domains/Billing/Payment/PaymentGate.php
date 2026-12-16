@@ -3,12 +3,13 @@
 namespace Core\Domains\Billing\Payment;
 
 use Core\Domains\Access\PermissionEnum;
+use Core\Domains\Billing\Allocation\AllocationRepositoryInterface;
 use lc;
 
 readonly class PaymentGate
 {
     public function __construct(
-        private PaymentTransactionService $paymentTransactionService,
+        private AllocationRepositoryInterface $allocationRepository,
     )
     {
     }
@@ -19,8 +20,8 @@ readonly class PaymentGate
             abort(403);
         }
 
-        if ($paymentId && $this->paymentTransactionService->hasAllocatedTransactions($paymentId)) {
-            abort(403, 'Нельзя редактировать платёж с распределёнными транзакциями');
+        if ($paymentId && $this->allocationRepository->hasActiveByPaymentId($paymentId)) {
+            abort(403, 'Нельзя редактировать платёж, по которому есть списания');
         }
     }
 }

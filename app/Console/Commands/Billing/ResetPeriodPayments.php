@@ -2,8 +2,14 @@
 
 namespace App\Console\Commands\Billing;
 
+use App\Models\Billing\Allocation;
+use App\Models\Billing\Claim;
+use App\Models\Billing\Invoice;
+use App\Models\Billing\Period;
+use Core\App\Billing\Payment\ResetPeriodPaymentsCommand;
+use Core\Exceptions\ValidationException;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Builder;
 
 class ResetPeriodPayments extends Command
 {
@@ -11,178 +17,73 @@ class ResetPeriodPayments extends Command
                             {--period= : ID периода для сброса оплат}
                             {--force : Выполнить реальный сброс (без флага — только просмотр)}';
 
-    protected $description = 'Сбрасывает оплаты услуг и схлопывает транзакции в нераспределённое состояние для заданного периода';
+    protected $description = 'Сторнирует списания на начисления заданного периода: деньги возвращаются на балансы';
 
-    public function handle(): void
+    public function handle(ResetPeriodPaymentsCommand $resetCommand): int
     {
         $periodId = (int) $this->option('period');
-        $force    = (bool) $this->option('force');
 
         if ( ! $periodId) {
             $this->error('Необходимо указать --period');
 
-            return;
+            return self::FAILURE;
         }
 
-        $period = DB::table('periods')->find($periodId);
+        $period = Period::query()->find($periodId);
         if ( ! $period) {
             $this->error("Период с ID {$periodId} не найден");
 
-            return;
+            return self::FAILURE;
         }
 
         $this->info("Период: {$period->name} (ID: {$period->id})");
 
-        $stats = $this->collectStats($periodId);
+        $allocations = $this->activeAllocations($periodId);
 
-        $this->line("   Счетов:                 {$stats['invoices']}");
-        $this->line("   Услуг с paid > 0:       {$stats['claims_with_paid']}");
-        $this->line("   Сумма paid в услугах:   {$stats['total_paid']}");
-        $this->line("   Транзакций к отвязке:   {$stats['transactions']}");
-        $this->line("   Платежей к схлопыванию: {$stats['payments_count']}");
-        $this->line("   Сумма к возврату:       {$stats['transactions_total']}");
+        $this->line('   Счетов:              ' . Invoice::query()->where(Invoice::PERIOD_ID, $periodId)->count());
+        $this->line('   Списаний к сторно:   ' . $allocations->count());
+        $this->line('   Сумма к возврату:    ' . (float) $allocations->sum(Allocation::AMOUNT));
 
-        if ( ! $force) {
+        if ( ! $this->option('force')) {
             $this->warn('DRY-RUN: изменения не сохранены. Запустите с --force для применения.');
 
-            return;
+            return self::SUCCESS;
         }
 
-        if ( ! $this->confirm('Сбросить оплаты и отвязать транзакции?', false)) {
+        if ( ! $this->confirm('Сбросить оплаты и сторнировать списания?', false)) {
             $this->info('Отменено');
 
-            return;
+            return self::SUCCESS;
         }
 
-        DB::beginTransaction();
         try {
-            // 1. Сбрасываем paid в услугах
-            $updatedClaims = DB::table('claims')
-                ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-                ->where('invoices.period_id', $periodId)
-                ->update(['claims.paid' => 0])
-            ;
-            $this->line("Услуг обнулено: {$updatedClaims}");
-
-            // 2. Схлопываем транзакции: собираем суммы по платежам
-            $txByPayment = DB::table('payment_transactions')
-                ->join('claims', 'claims.id', '=', 'payment_transactions.claim_id')
-                ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-                ->where('invoices.period_id', $periodId)
-                ->select([
-                    'payment_transactions.payment_id',
-                    DB::raw('SUM(payment_transactions.cost) as total'),
-                ])
-                ->groupBy('payment_transactions.payment_id')
-                ->get()
-            ;
-
-            // 3. Удаляем старые привязанные транзакции (через ID)
-            $txIds = DB::table('payment_transactions')
-                ->join('claims', 'claims.id', '=', 'payment_transactions.claim_id')
-                ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-                ->where('invoices.period_id', $periodId)
-                ->select('payment_transactions.id')
-                ->pluck('id')
-            ;
-
-            $deletedCount = DB::table('payment_transactions')
-                ->whereIn('id', $txIds)
-                ->delete()
-            ;
-            $this->line("Транзакций удалено: {$deletedCount}");
-
-            // 4. Вставляем одну схлопнутую строку на платёж
-            $inserted = 0;
-            foreach ($txByPayment as $row) {
-                $existing = DB::table('payment_transactions')
-                    ->where('payment_id', $row->payment_id)
-                    ->whereNull('claim_id')
-                    ->first()
-                ;
-
-                if ($existing) {
-                    DB::table('payment_transactions')
-                        ->where('id', $existing->id)
-                        ->update(['cost' => DB::raw("cost + {$row->total}")])
-                    ;
-                }
-                else {
-                    DB::table('payment_transactions')->insert([
-                        'payment_id' => $row->payment_id,
-                        'claim_id'   => null,
-                        'cost'       => $row->total,
-                    ]);
-                    $inserted++;
-                }
-            }
-            $this->line("Схлопнуто в {$inserted} нераспределённых транзакций");
-
-            // 5. Пересчитываем paid в счетах
-            $invoiceIds = DB::table('invoices')
-                ->where('period_id', $periodId)
-                ->pluck('id')
-            ;
-
-            foreach ($invoiceIds as $invoiceId) {
-                $paid = DB::table('claims')
-                    ->where('invoice_id', $invoiceId)
-                    ->sum('paid')
-                ;
-
-                DB::table('invoices')
-                    ->where('id', $invoiceId)
-                    ->update(['paid' => $paid ? : 0])
-                ;
-            }
-            $this->line("Счетов пересчитано: {$invoiceIds->count()}");
-
-            DB::commit();
-            $this->info('Готово.');
+            $result = $resetCommand->execute($periodId);
         }
-        catch (\Throwable $e) {
-            DB::rollBack();
-            $this->error('Ошибка: ' . $e->getMessage());
-            throw $e;
+        catch (ValidationException $e) {
+            $this->error('Ошибка, ничего не изменено: ' . $e->getMessage());
+
+            return self::FAILURE;
         }
+
+        $this->line("Счетов обработано:     {$result['invoices']}");
+        $this->line("Начислений обработано: {$result['claims']}");
+        $this->line("Возвращено на балансы: {$result['returned']}");
+        $this->info('Готово.');
+
+        return self::SUCCESS;
     }
 
-    private function collectStats(int $periodId): array
+    /** Действующие списания на начисления периода. */
+    private function activeAllocations(int $periodId): Builder
     {
-        $invoices = DB::table('invoices')->where('period_id', $periodId)->count();
-
-        $claimsQuery = DB::table('claims')
-            ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-            ->where('invoices.period_id', $periodId)
-        ;
-
-        $claimsWithPaid = (clone $claimsQuery)->where('claims.paid', '>', 0)->count();
-        $totalPaid      = (clone $claimsQuery)->sum('claims.paid');
-
-        $txQuery = DB::table('payment_transactions')
-            ->join('claims', 'claims.id', '=', 'payment_transactions.claim_id')
-            ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-            ->where('invoices.period_id', $periodId)
-        ;
-
-        $transactions      = (clone $txQuery)->count();
-        $transactionsTotal = (clone $txQuery)->sum('payment_transactions.cost');
-
-        $paymentsCount = DB::table('payment_transactions')
-            ->join('claims', 'claims.id', '=', 'payment_transactions.claim_id')
-            ->join('invoices', 'invoices.id', '=', 'claims.invoice_id')
-            ->where('invoices.period_id', $periodId)
-            ->select(DB::raw('COUNT(DISTINCT payment_transactions.payment_id) as cnt'))
-            ->value('cnt')
-        ;
-
-        return [
-            'invoices'           => $invoices,
-            'claims_with_paid'   => $claimsWithPaid,
-            'total_paid'         => $totalPaid ? : 0,
-            'transactions'       => $transactions,
-            'transactions_total' => $transactionsTotal ? : 0,
-            'payments_count'     => $paymentsCount,
-        ];
+        return Allocation::query()
+            ->whereNull(Allocation::REVERSED_AT)
+            ->whereHas(
+                Allocation::CLAIM,
+                static fn(Builder $claims) => $claims->whereHas(
+                    Claim::RELATION_INVOICE,
+                    static fn(Builder $invoices) => $invoices->where(Invoice::PERIOD_ID, $periodId),
+                ),
+            );
     }
 }

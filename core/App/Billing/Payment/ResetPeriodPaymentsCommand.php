@@ -2,100 +2,57 @@
 
 namespace Core\App\Billing\Payment;
 
+use Core\Contracts\AccountLockInterface;
 use Core\Contracts\DbServiceInterface;
+use Core\Domains\Billing\Allocation\AllocationService;
 use Core\Domains\Billing\Claim\ClaimService;
 use Core\Domains\Billing\Invoice\InvoiceService;
-use Core\Domains\Billing\Transaction\TransactionFactory;
-use Core\Domains\Billing\Transaction\TransactionService;
+use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Throwable;
 
 readonly class ResetPeriodPaymentsCommand
 {
     public function __construct(
-        private InvoiceService     $invoiceService,
-        private ClaimService       $claimService,
-        private TransactionService $transactionService,
-        private TransactionFactory $transactionFactory,
-        private DbServiceInterface $dbService,
+        private InvoiceService       $invoiceService,
+        private ClaimService         $claimService,
+        private AllocationService    $allocationService,
+        private AccountLockInterface $accountLock,
+        private DbServiceInterface   $dbService,
     )
     {
     }
 
     /**
+     * Сторнирует все действующие списания на начисления периода: деньги возвращаются на балансы.
+     * Целиком или никак; для закрытого периода — отказ. Расходные счета не участвуют.
+     *
+     * @return array{invoices: int, claims: int, returned: float}
+     *
      * @throws Throwable
      */
     public function execute(int $periodId): array
     {
-        return $this->dbService->transaction(function () use ($periodId) {
-            $invoices = $this->invoiceService->getByPeriodId($periodId);
+        return $this->dbService->transaction(function () use ($periodId): array {
+            $result = ['invoices' => 0, 'claims' => 0, 'returned' => 0.0];
 
-            $claimsReset           = 0;
-            $transactionsCollapsed = 0;
-            $invoicesUpdated       = 0;
-
-            foreach ($invoices as $invoice) {
-                $claims = $this->claimService->getByInvoiceId($invoice->getId());
-
-                if ($claims->isEmpty()) {
-                    $invoice->setPaid(0);
-                    $this->invoiceService->save($invoice);
-                    $invoicesUpdated++;
+            foreach ($this->invoiceService->getByPeriodId($periodId) as $invoice) {
+                if ($invoice->getType() === InvoiceTypeEnum::OUTCOME) {
                     continue;
                 }
 
-                foreach ($claims as $claim) {
-                    $claim->setPaid(0);
-                }
-                $this->claimService->saveCollection($claims);
-                $claimsReset++;
-
-                $claimIds = $claims->getIds();
-
-                $txs = $this->transactionService->getByClaimsIds($claimIds);
-
-                if ($txs->isNotEmpty()) {
-                    $grouped = [];
-                    foreach ($txs as $tx) {
-                        $pid = $tx->getPaymentId();
-                        if ($pid !== null) {
-                            $grouped[$pid] = ($grouped[$pid] ?? 0.0) + (float) $tx->getCost();
-                        }
+                $this->accountLock->exclusive($invoice->getAccountId(), function () use ($invoice, &$result): void {
+                    foreach ($this->claimService->getByInvoiceId($invoice->getId()) as $claim) {
+                        $result['returned'] += $this->allocationService->reverseByClaim($claim);
+                        $result['claims']++;
                     }
+                });
 
-                    $transactionsCollapsed += count($txs);
-
-                    foreach ($txs as $tx) {
-                        $this->transactionService->deleteById($tx->getId());
-                    }
-
-                    foreach ($grouped as $paymentId => $totalCost) {
-                        $existing = $this->transactionService->getUnallocatedBypaymentId($paymentId)->first();
-
-                        if ($existing) {
-                            $existing->setCost((float) $existing->getCost() + $totalCost);
-                            $this->transactionService->save($existing);
-                        }
-                        else {
-                            $tx = $this->transactionFactory->makeDefault()
-                                ->setPaymentId($paymentId)
-                                ->setClaimId(null)
-                                ->setCost($totalCost)
-                            ;
-                            $this->transactionService->save($tx);
-                        }
-                    }
-                }
-
-                $invoice->setPaid(0);
-                $this->invoiceService->save($invoice);
-                $invoicesUpdated++;
+                $result['invoices']++;
             }
 
-            return [
-                'claims_reset'           => $claimsReset > 0 || $invoicesUpdated > 0,
-                'transactions_collapsed' => $transactionsCollapsed,
-                'invoices_updated'       => $invoicesUpdated,
-            ];
+            $result['returned'] = round($result['returned'], 2);
+
+            return $result;
         });
     }
 }

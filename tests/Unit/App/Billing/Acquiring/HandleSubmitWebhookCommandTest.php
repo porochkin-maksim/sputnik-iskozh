@@ -14,7 +14,7 @@ use Core\Domains\Billing\Invoice\InvoiceEntity;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Payment\PaymentEntity;
 use Core\Domains\Billing\Payment\PaymentFactory;
-use Core\Domains\Billing\Payment\PaymentTransactionService;
+use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\HistoryChanges\HistoryChangesService;
 use Tests\TestCase;
 
@@ -23,7 +23,7 @@ class HandleSubmitWebhookCommandTest extends TestCase
     private DbServiceInterface            $dbService;
     private AcquiringService              $acquiringService;
     private ProviderGateway               $providerGateway;
-    private PaymentTransactionService     $paymentTransactionService;
+    private PaymentService     $paymentService;
     private RecalcClaimsPaidCommand       $recalcClaimsPaidCommand;
     private InvoiceService                $invoiceService;
     private HistoryChangesService         $historyChangesService;
@@ -35,7 +35,7 @@ class HandleSubmitWebhookCommandTest extends TestCase
         $this->dbService                = $this->createMock(DbServiceInterface::class);
         $this->acquiringService         = $this->createMock(AcquiringService::class);
         $this->providerGateway          = $this->createMock(ProviderGateway::class);
-        $this->paymentTransactionService = $this->createMock(PaymentTransactionService::class);
+        $this->paymentService = $this->createMock(PaymentService::class);
         $this->recalcClaimsPaidCommand  = $this->createMock(RecalcClaimsPaidCommand::class);
         $paymentFactory                 = new PaymentFactory;
         $this->invoiceService           = $this->createMock(InvoiceService::class);
@@ -45,7 +45,7 @@ class HandleSubmitWebhookCommandTest extends TestCase
             $this->dbService,
             $this->acquiringService,
             $this->providerGateway,
-            $this->paymentTransactionService,
+            $this->paymentService,
             $paymentFactory,
             $this->invoiceService,
             $this->recalcClaimsPaidCommand,
@@ -92,8 +92,8 @@ class HandleSubmitWebhookCommandTest extends TestCase
         $savedPayment = new PaymentEntity;
         $savedPayment->setId(77);
 
-        $this->paymentTransactionService->expects($this->once())
-            ->method('saveWithTransaction')
+        $this->paymentService->expects($this->once())
+            ->method('save')
             ->willReturn($savedPayment)
         ;
 

@@ -9,6 +9,8 @@ use App\Http\Resources\Admin\Claims\ClaimsListResource;
 use App\Http\Resources\Admin\Claims\ServicesListResource;
 use App\Http\Resources\Common\SelectResource;
 use App\Support\HistoryChangesRoute;
+use Core\App\Billing\Allocation\ReverseAllocationCommand;
+use Core\App\Billing\Claim\DeleteClaimCommand;
 use Core\App\Billing\Claim\GetFormDataCommand;
 use Core\App\Billing\Claim\GetListCommand;
 use Core\App\Billing\Claim\SaveCommand;
@@ -18,7 +20,6 @@ use Core\Domains\Billing\Claim\ClaimService;
 use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Period\PeriodGate;
-use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Domains\HistoryChanges\HistoryType;
 use Illuminate\Http\JsonResponse;
 use lc;
@@ -32,7 +33,8 @@ class ClaimController extends Controller
         private readonly GetListCommand          $getListCommand,
         private readonly SaveCommand             $saveCommand,
         private readonly InvoiceService          $invoiceService,
-        private readonly TransactionService      $transactionService,
+        private readonly DeleteClaimCommand      $deleteClaimCommand,
+        private readonly ReverseAllocationCommand $reverseAllocationCommand,
         private readonly RecalcClaimsPaidCommand $recalcClaimsPaidCommand,
         private readonly PeriodGate              $periodGate,
     )
@@ -154,7 +156,7 @@ class ClaimController extends Controller
 
         $this->assertNotClosedByInvoiceId($invoiceId);
 
-        return $this->claimService->deleteById($id);
+        return $this->deleteClaimCommand->execute($id);
     }
 
     public function resetPaid(int $invoiceId, int $id): JsonResponse
@@ -169,10 +171,7 @@ class ClaimController extends Controller
             return response()->json(['message' => 'Услуга не найдена'], 404);
         }
 
-        $this->transactionService->deleteByClaimIds([$id]);
-
-        $claim->setPaid(0.0);
-        $this->claimService->save($claim);
+        $this->reverseAllocationCommand->forClaim($id, lc::user()->getId());
 
         $this->recalcClaimsPaidCommand->execute($invoiceId, redistribute: false);
 

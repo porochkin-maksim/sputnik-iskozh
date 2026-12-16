@@ -17,4 +17,7 @@ interface ClaimRepositoryInterface
     public function deleteById(?int $id): bool;
 
     public function lockByPeriodId(int $periodId): void;
+
+    /** Σ `paid` начислений счёта прямым запросом, мимо локального кэша. */
+    public function getPaidSumByInvoiceId(int $invoiceId): float;
 }

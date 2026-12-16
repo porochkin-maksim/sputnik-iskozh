@@ -5,24 +5,30 @@ namespace App\Http\Controllers\Admin\Billing;
 use App\Exports\PaymentsExport\PaymentsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
+use App\Http\Resources\Admin\Allocations\AllocationResource;
+use App\Http\Resources\Admin\Allocations\PaymentFreeAmountResource;
 use App\Http\Resources\Admin\Invoices\InvoicesSelectResource;
 use App\Http\Resources\Admin\Payments\PaymentResource;
 use App\Http\Resources\Admin\Payments\PaymentsListResource;
 use App\Http\Resources\Admin\Periods\PeriodsSelectResource;
-use App\Http\Resources\Admin\Transactions\TransactionResource;
 use App\Http\Resources\Common\AccountsSelectResource;
 use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
 use App\Support\HistoryChangesRoute;
 use Carbon\Carbon;
+use Core\App\Billing\Allocation\AllocateAllCommand;
+use Core\App\Billing\Allocation\AllocateCommand;
 use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Payment\DeletePaymentCommand;
 use Core\App\Billing\Payment\ExportPaymentToODataCommand;
 use Core\App\Billing\Payment\LinkPaymentCommand;
-use Core\App\Billing\Payment\PayCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Account\AccountIdEnum;
 use Core\Domains\Account\AccountService;
+use Core\Domains\Billing\Allocation\AllocationRepositoryInterface;
+use Core\Domains\Billing\Allocation\BalanceService;
+use Core\Domains\Billing\Claim\ClaimSearcher;
+use Core\Domains\Billing\Claim\ClaimService;
 use Core\Domains\Billing\Invoice\InvoiceEntity;
 use Core\Domains\Billing\Invoice\InvoiceSearcher;
 use Core\Domains\Billing\Invoice\InvoiceService;
@@ -32,7 +38,6 @@ use Core\Domains\Billing\Payment\PaymentFileService;
 use Core\Domains\Billing\Payment\PaymentGate;
 use Core\Domains\Billing\Payment\PaymentSearcher;
 use Core\Domains\Billing\Payment\PaymentService;
-use Core\Domains\Billing\Transaction\TransactionService;
 use Core\Domains\Billing\Period\PeriodGate;
 use Core\Domains\Billing\Period\PeriodService;
 use Core\Domains\HistoryChanges\HistoryType;
@@ -54,8 +59,11 @@ class PaymentManageController extends Controller
         private readonly PeriodService             $periodService,
         private readonly PeriodGate                $periodGate,
         private readonly LinkPaymentCommand        $linkPaymentCommand,
-        private readonly TransactionService        $transactionService,
-        private readonly PayCommand                $payCommand,
+        private readonly BalanceService            $balanceService,
+        private readonly AllocationRepositoryInterface $allocationRepository,
+        private readonly ClaimService              $claimService,
+        private readonly AllocateCommand           $allocateCommand,
+        private readonly AllocateAllCommand        $allocateAllCommand,
         private readonly RecalcClaimsPaidCommand   $recalcClaimsPaidCommand,
         private readonly ExportPaymentToODataCommand $odataExportCommand,
         private readonly DeletePaymentCommand        $deletePaymentCommand,
@@ -112,26 +120,14 @@ class PaymentManageController extends Controller
         $paymentItems = $payments->getItems();
         $paymentIds   = array_values(array_filter($paymentItems->map(fn($p) => $p->getId())->toArray()));
         if ($paymentIds !== []) {
-            $allTransactions = $this->transactionService->getAllByPaymentIds($paymentIds);
+            $allocatedByPayment = $this->allocationRepository->getActiveAllocatedSumsByPaymentIds($paymentIds);
 
-            $allocatedByPayment   = [];
-            $unallocatedByPayment = [];
-            foreach ($allTransactions as $t) {
-                $pid = $t->getPaymentId();
-                if ($t->getClaimId() === null) {
-                    $unallocatedByPayment[$pid] = ($unallocatedByPayment[$pid] ?? 0.0) + (float) $t->getCost();
-                }
-                else {
-                    $allocatedByPayment[$pid] = ($allocatedByPayment[$pid] ?? 0.0) + (float) $t->getCost();
-                }
-            }
-
-            $paymentItems = $paymentItems->map(function ($payment) use ($allocatedByPayment, $unallocatedByPayment) {
-                $pid = $payment->getId();
+            $paymentItems = $paymentItems->map(function ($payment) use ($allocatedByPayment) {
+                $allocated = $allocatedByPayment[$payment->getId()] ?? 0.0;
 
                 return $payment
-                    ->setAllocatedSum($allocatedByPayment[$pid] ?? 0.0)
-                    ->setUnallocatedSum($unallocatedByPayment[$pid] ?? 0.0)
+                    ->setAllocatedSum($allocated)
+                    ->setUnallocatedSum(round((float) $payment->getCost() - $allocated, 2))
                 ;
             });
         }
@@ -226,11 +222,9 @@ class PaymentManageController extends Controller
             $payment->setInvoice($this->invoiceService->getById($payment->getInvoiceId()));
         }
 
-        $transactions = $this->transactionService->getByPaymentId($paymentId);
-
         return response()->json([
             'payment'      => new PaymentResource($payment),
-            'transactions' => $transactions->map(fn($t) => new TransactionResource($t))->toArray(),
+            'transactions' => $this->makeAllocationRows($payment),
             'accounts'     => new AccountsSelectResource($this->accountService->getAllSorted(), false),
             'periods'      => new PeriodsSelectResource($this->periodService->getOpenPeriods()),
         ]);
@@ -302,7 +296,7 @@ class PaymentManageController extends Controller
         }
 
         $accountId = $invoice->getAccountId();
-        $balance   = $this->transactionService->getBalanceByAccountId($accountId);
+        $balance   = $this->balanceService->getBalance($accountId);
 
         $totalClaimsCost = 0;
         $claims          = $invoice->getClaims() ? : [];
@@ -328,12 +322,14 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        $periodId = $this->fetchInvoice($invoiceId)?->getPeriodId();
-        if ($periodId) {
-            $this->periodGate->assertNotClosed($periodId);
+        $invoice = $this->fetchInvoice($invoiceId);
+        if ($invoice?->getPeriodId()) {
+            $this->periodGate->assertNotClosed($invoice->getPeriodId());
         }
 
-        $this->payCommand->payAll($invoiceId);
+        if ($invoice?->getAccountId()) {
+            $this->allocateAllCommand->execute($invoice->getAccountId(), lc::user()->getId(), $invoiceId);
+        }
 
         return response()->json(true);
     }
@@ -344,9 +340,10 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        $this->payCommand->payClaim(
+        $this->allocateCommand->execute(
             $request->getInt('claim_id'),
             $request->getFloat('cost'),
+            lc::user()->getId(),
         );
 
         return response()->json(true);
@@ -358,16 +355,18 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        $paymentIds = $this->paymentService->getVerifiedByAccount($accountId)->getIds();
-        if (empty($paymentIds)) {
-            return response()->json(['transactions' => []]);
+        $payments  = $this->paymentService->getVerifiedByAccount($accountId);
+        $allocated = $this->allocationRepository->getActiveAllocatedSumsByPaymentIds($payments->getIds());
+
+        $rows = [];
+        foreach ($payments as $payment) {
+            $free = round((float) $payment->getCost() - ($allocated[$payment->getId()] ?? 0.0), 2);
+            if ($free > 0) {
+                $rows[] = new PaymentFreeAmountResource($payment, $free);
+            }
         }
 
-        return response()->json([
-            'transactions' => $this->transactionService->getUnallocatedByPaymentIdsWithClaim($paymentIds)
-                ->map(fn($t) => new TransactionResource($t))
-                ->toArray(),
-        ]);
+        return response()->json(['transactions' => $rows]);
     }
 
     public function accountBalance(int $accountId): JsonResponse
@@ -376,7 +375,7 @@ class PaymentManageController extends Controller
             abort(403);
         }
 
-        $balance = $this->transactionService->getBalanceByAccountId($accountId);
+        $balance = $this->balanceService->getBalance($accountId);
 
         return response()->json([
             'balance' => $balance,
@@ -421,6 +420,42 @@ class PaymentManageController extends Controller
         $this->odataExportCommand->exportPending();
 
         return response()->json(['success' => true, 'message' => 'Невыгруженные документы отправлены в 1С']);
+    }
+
+    /**
+     * Куда ушёл платёж: действующие списания и свободный остаток («аванс»), если он есть.
+     */
+    private function makeAllocationRows(PaymentEntity $payment): array
+    {
+        $allocations = $this->allocationRepository->getActiveByPaymentId($payment->getId());
+
+        $claimIds = [];
+        foreach ($allocations as $allocation) {
+            if ($allocation->getClaimId() !== null) {
+                $claimIds[] = $allocation->getClaimId();
+            }
+        }
+
+        $invoiceIdByClaim = [];
+        if ($claimIds !== []) {
+            foreach ($this->claimService->search(new ClaimSearcher()->setIds($claimIds))->getItems() as $claim) {
+                $invoiceIdByClaim[$claim->getId()] = $claim->getInvoiceId();
+            }
+        }
+
+        $rows      = [];
+        $allocated = 0.0;
+        foreach ($allocations as $allocation) {
+            $allocated += (float) $allocation->getAmount();
+            $rows[]    = new AllocationResource($allocation, $invoiceIdByClaim[$allocation->getClaimId()] ?? null);
+        }
+
+        $free = round((float) $payment->getCost() - $allocated, 2);
+        if ($free > 0) {
+            $rows[] = new PaymentFreeAmountResource($payment, $free);
+        }
+
+        return $rows;
     }
 
     private function fetchInvoice(int $invoiceId): ?InvoiceEntity

@@ -14,14 +14,12 @@ use Core\Domains\Billing\Invoice\InvoiceFactory;
 use Core\Domains\Billing\Invoice\InvoiceSearchResponse;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
-use Core\Domains\Billing\Payment\PaymentService;
 use Core\Domains\Billing\Period\PeriodCollection;
 use Core\Domains\Billing\Period\PeriodEntity;
 use Core\Domains\Billing\Period\PeriodService;
 use Core\Domains\Billing\Service\ServiceCatalogService;
 use Core\Domains\Billing\Service\ServiceEntity;
 use Core\Domains\Billing\Service\ServiceTypeEnum;
-use Core\Domains\Billing\Transaction\TransactionService;
 use Tests\TestCase;
 
 class ClosePeriodCommandTest extends TestCase
@@ -29,8 +27,6 @@ class ClosePeriodCommandTest extends TestCase
     private PeriodService           $periodService;
     private InvoiceService          $invoiceService;
     private ClaimService            $claimService;
-    private PaymentService          $paymentService;
-    private TransactionService      $transactionService;
     private ServiceCatalogService   $serviceService;
     private RecalcClaimsPaidCommand $recalcClaimsPaidCommand;
     private ClosePeriodCommand      $command;
@@ -42,8 +38,6 @@ class ClosePeriodCommandTest extends TestCase
         $this->periodService           = $this->createMock(PeriodService::class);
         $this->invoiceService          = $this->createMock(InvoiceService::class);
         $this->claimService            = $this->createMock(ClaimService::class);
-        $this->paymentService          = $this->createMock(PaymentService::class);
-        $this->transactionService      = $this->createMock(TransactionService::class);
         $this->serviceService          = $this->createMock(ServiceCatalogService::class);
         $this->recalcClaimsPaidCommand = $this->createMock(RecalcClaimsPaidCommand::class);
 
@@ -51,8 +45,6 @@ class ClosePeriodCommandTest extends TestCase
             $this->periodService,
             $this->invoiceService,
             $this->claimService,
-            $this->paymentService,
-            $this->transactionService,
             new ClaimFactory,
             new InvoiceFactory,
             $this->serviceService,

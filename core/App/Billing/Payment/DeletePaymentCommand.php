@@ -2,14 +2,18 @@
 
 namespace Core\App\Billing\Payment;
 
-use Core\Domains\Billing\Payment\PaymentTransactionService;
+use Core\Domains\Billing\Allocation\AllocationRepositoryInterface;
+use Core\Domains\Billing\Invoice\InvoiceService;
+use Core\Domains\Billing\Payment\PaymentService;
 use Core\Exceptions\ValidationException;
 
 readonly class DeletePaymentCommand
 {
     public function __construct(
-        private PaymentTransactionService   $paymentTransactionService,
-        private ExportPaymentToODataCommand $odataExportCommand,
+        private AllocationRepositoryInterface $allocationRepository,
+        private PaymentService               $paymentService,
+        private InvoiceService               $invoiceService,
+        private ExportPaymentToODataCommand  $odataExportCommand,
     )
     {
     }
@@ -22,9 +26,20 @@ readonly class DeletePaymentCommand
      */
     public function execute(int $paymentId): bool
     {
-        $this->paymentTransactionService->assertCanDelete($paymentId);
+        if ($this->allocationRepository->hasActiveByPaymentId($paymentId)) {
+            throw new ValidationException([], 'Нельзя удалить платёж - по нему есть распределение по услугам');
+        }
+
         $this->odataExportCommand->deleteForPayment($paymentId);
 
-        return $this->paymentTransactionService->delete($paymentId);
+        $invoiceId = $this->paymentService->getById($paymentId)?->getInvoiceId();
+
+        $result = $this->paymentService->deleteById($paymentId);
+
+        if ($result && $invoiceId) {
+            $this->invoiceService->recalcInvoice($invoiceId, true, false);
+        }
+
+        return $result;
     }
 }

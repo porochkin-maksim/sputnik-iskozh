@@ -14,7 +14,7 @@ use App\Resources\Views\SectionNames;
     <div class="row">
         <div class="col-lg-6 col-12">
             <div class="page-hero">
-                <h3 class="page-hero__title text-dark">{{ lc::userDecorator()->getFullName() }}</h3>
+                <h3 class="page-hero__title text-dark">{{ lc::userDecorator()->getEmail() }}</h3>
                 <div class="page-hero__lead">
                     Личный кабинет
                 </div>

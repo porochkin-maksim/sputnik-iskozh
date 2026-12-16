@@ -3,6 +3,7 @@
 namespace Core\App\Billing\Invoice;
 
 use App\Services\Money\MoneyService;
+use Core\App\Billing\Claim\DeleteClaimCommand;
 use Core\Domains\Account\AccountIdEnum;
 use Core\Domains\Account\AccountService;
 use Core\Domains\Billing\Claim\ClaimFactory;
@@ -22,6 +23,7 @@ readonly class SyncPeriodServicesCommand
         private AccountService          $accountService,
         private ServiceCatalogService   $serviceService,
         private RecalcClaimsPaidCommand $claimsPaidCommand,
+        private DeleteClaimCommand      $deleteClaimCommand,
     )
     {
     }
@@ -77,7 +79,7 @@ readonly class SyncPeriodServicesCommand
                     continue;
                 }
 
-                $this->claimService->deleteById($claim->getId());
+                $this->deleteClaimCommand->execute($claim->getId());
                 $removed++;
             }
 
