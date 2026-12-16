@@ -29,7 +29,6 @@ readonly class AccountResource extends AbstractResource
             'id'              => $this->account->getId(),
             'number'          => $this->account->getNumber(),
             'size'            => $this->account->getSize(),
-            'balance'         => $this->account->getBalance(),
             'isInvoicing'     => $this->account->isInvoicing(),
             'fraction'        => $this->account->getFraction(),
             'ownerDate'       => $this->account->getOwnerDate()?->format(DateTimeFormat::DATE_DEFAULT),

@@ -27,7 +27,7 @@ class SaveValidatorTest extends TestCase
         $period         = Period::create(['name' => 'test', 'start_at' => now(), 'end_at' => now()->addMonth()]);
         $this->periodId = $period->id;
 
-        $account         = Account::create(['number' => 'test', 'size' => 0, 'balance' => 0, 'primary_user_id' => 1]);
+        $account         = Account::create(['number' => 'test', 'size' => 0, 'primary_user_id' => 1]);
         $this->accountId = $account->id;
 
         $this->validator = new SaveValidator;

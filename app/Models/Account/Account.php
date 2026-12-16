@@ -21,7 +21,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  *
  * @property ?string $number
  * @property ?int    $size
- * @property ?float  $balance
  * @property ?bool   $is_verified
  * @property ?int    $primary_user_id
  * @property ?bool   $is_invoicing
@@ -38,7 +37,6 @@ class Account extends AbstractModel
     public const string ID              = 'id';
     public const string NUMBER          = 'number';
     public const string SIZE            = 'size';
-    public const string BALANCE         = 'balance';
     public const string IS_VERIFIED     = 'is_verified';
     public const string PRIMARY_USER_ID = 'primary_user_id';
     public const string IS_INVOICING    = 'is_invoicing';
@@ -49,7 +47,6 @@ class Account extends AbstractModel
 
     public const string TITLE_NUMBER          = 'Номер';
     public const string TITLE_SIZE            = 'Площадь';
-    public const string TITLE_BALANCE         = 'Баланс';
     public const string TITLE_IS_VERIFIED     = 'Подтверждён';
     public const string TITLE_PRIMARY_USER_ID = 'Основной пользователь';
     public const string TITLE_IS_INVOICING    = 'Выставление счетов';
@@ -58,7 +55,6 @@ class Account extends AbstractModel
     public const array PROPERTIES_TO_TITLES = [
         self::NUMBER          => self::TITLE_NUMBER,
         self::SIZE            => self::TITLE_SIZE,
-        self::BALANCE         => self::TITLE_BALANCE,
         self::IS_VERIFIED     => self::TITLE_IS_VERIFIED,
         self::PRIMARY_USER_ID => self::TITLE_PRIMARY_USER_ID,
         self::IS_INVOICING    => self::TITLE_IS_INVOICING,
@@ -72,7 +68,6 @@ class Account extends AbstractModel
         self::SIZE            => self::CAST_INTEGER,
         self::IS_VERIFIED     => self::CAST_BOOLEAN,
         self::IS_INVOICING    => self::CAST_BOOLEAN,
-        self::BALANCE         => self::CAST_FLOAT,
     ];
 
     public function users(): BelongsToMany

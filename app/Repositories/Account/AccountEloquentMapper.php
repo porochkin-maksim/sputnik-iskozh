@@ -28,7 +28,6 @@ class AccountEloquentMapper implements RepositoryDataMapperInterface
         return ($data ? : Account::make())->fill([
             Account::NUMBER          => $entity->getNumber(),
             Account::SIZE            => $entity->getSize(),
-            Account::BALANCE         => $entity->getBalance(),
             Account::IS_VERIFIED     => $entity->isVerified(),
             Account::PRIMARY_USER_ID => $entity->getPrimaryUserId(),
             Account::IS_INVOICING    => $entity->isInvoicing(),
@@ -43,7 +42,6 @@ class AccountEloquentMapper implements RepositoryDataMapperInterface
             ->setId($data->{Account::ID})
             ->setNumber($data->{Account::NUMBER})
             ->setSize($data->{Account::SIZE})
-            ->setBalance($data->{Account::BALANCE})
             ->setIsVerified($data->{Account::IS_VERIFIED})
             ->setPrimaryUserId($data->{Account::PRIMARY_USER_ID})
             ->setIsInvoicing($data->{Account::IS_INVOICING})

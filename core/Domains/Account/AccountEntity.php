@@ -14,7 +14,6 @@ class AccountEntity
 
     private ?int $id = null;
     private ?int $size = null;
-    private ?float $balance = null;
     private ?bool $isVerified = null;
     private ?string $number = null;
     private ?int $primaryUserId = null;
@@ -31,8 +30,6 @@ class AccountEntity
     public function setNumber(?string $number): static { $this->number = $number; return $this; }
     public function getSize(): ?int { return $this->size; }
     public function setSize(?int $size): static { $this->size = $size; return $this; }
-    public function getBalance(): ?float { return $this->balance; }
-    public function setBalance(?float $balance): static { $this->balance = $balance; return $this; }
     public function isVerified(): ?bool { return $this->isVerified; }
     public function setIsVerified(?bool $isVerified): static { $this->isVerified = $isVerified; return $this; }
     public function getPrimaryUserId(): ?int { return $this->primaryUserId; }

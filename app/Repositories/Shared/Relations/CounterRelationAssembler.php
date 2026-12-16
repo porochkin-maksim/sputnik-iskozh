@@ -67,7 +67,6 @@ readonly class CounterRelationAssembler
             ->setId($data->id)
             ->setNumber($data->number)
             ->setSize($data->size)
-            ->setBalance($data->balance)
             ->setIsVerified($data->is_verified)
             ->setPrimaryUserId($data->primary_user_id)
             ->setIsInvoicing($data->is_invoicing)

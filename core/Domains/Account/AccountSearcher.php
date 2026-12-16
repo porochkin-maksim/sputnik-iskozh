@@ -14,7 +14,6 @@ class AccountSearcher extends BaseSearcher
             Account::ID,
             Account::NUMBER,
             Account::SIZE,
-            Account::BALANCE,
             Account::IS_VERIFIED,
             Account::PRIMARY_USER_ID,
             Account::IS_INVOICING,

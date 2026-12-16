@@ -9,7 +9,6 @@ readonly class AccountFactory
         return (new AccountEntity())
             ->setNumber(null)
             ->setSize(null)
-            ->setBalance(0)
             ->setIsVerified(false)
             ->setIsInvoicing(false)
             ->setSortValue(null)

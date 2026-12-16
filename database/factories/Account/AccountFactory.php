@@ -15,7 +15,6 @@ class AccountFactory extends Factory
         return [
             Account::NUMBER       => fake()->unique()->numerify('###-###'),
             Account::SIZE         => fake()->numberBetween(200, 2000),
-            Account::BALANCE      => fake()->randomFloat(2, -5000, 5000),
             Account::IS_VERIFIED  => true,
             Account::IS_INVOICING => true,
             Account::SORT_VALUE   => fake()->word(),
