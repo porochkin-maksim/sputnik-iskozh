@@ -194,6 +194,10 @@ Route::group(['prefix' => 'invoices'], static function () {
                 ->name(RouteNames::ADMIN_PAYMENT_MANAGE_ACCOUNT_BALANCE)
                 ->whereNumber('accountId')
             ;
+            Route::post('/correction/{paymentId}', Controllers\Admin\Billing\PaymentCorrectionController::class)
+                ->name(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION)
+                ->whereNumber('paymentId')
+            ;
             Route::post('/pay-claim', [Controllers\Admin\Billing\PaymentManageController::class, 'payClaim'])
                 ->name(RouteNames::ADMIN_PAYMENT_MANAGE_PAY_CLAIM)
             ;

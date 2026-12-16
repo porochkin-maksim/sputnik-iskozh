@@ -24,19 +24,27 @@ readonly class ReverseAllocationCommand
      *
      * @throws ValidationException
      */
-    public function execute(int $allocationId, ?int $userId = null): void
+    public function execute(int $allocationId, ?int $userId = null, ?int $paymentId = null, ?string $reason = null): void
     {
         $allocation = $this->allocationRepository->getById($allocationId);
         if ($allocation === null) {
             throw new ValidationException([], 'Списание не найдено');
         }
 
-        $this->accountLock->exclusive($allocation->getAccountId(), function () use ($allocationId, $userId): void {
+        $this->accountLock->exclusive($allocation->getAccountId(), function () use ($allocationId, $userId, $paymentId, $reason): void {
             // под замком списание перечитывается: его могли сторнировать, пока ждали замок
             $allocation = $this->allocationRepository->getById($allocationId);
-            if ($allocation !== null) {
-                $this->allocationService->reverse($allocation, $userId);
+            if (!$allocation || $allocation->isReversed() || ($paymentId !== null && $allocation->getPaymentId() !== $paymentId)) {
+                throw new ValidationException([], 'Списание уже сторнировано или не относится к этому платежу');
             }
+            if ($reason !== null) {
+                $reason = trim($reason);
+                if ($reason === '' || mb_strlen($reason) > 255) {
+                    throw new ValidationException([], 'Укажите причину сторно');
+                }
+                $allocation->withCorrection($reason, bin2hex(random_bytes(16)));
+            }
+            $this->allocationService->reverse($allocation, $userId);
         });
     }
 

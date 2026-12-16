@@ -25,17 +25,6 @@
                     </button>
                 </div>
                 <button
-                    v-if="canEdit"
-                    class="btn btn-sm btn-outline-info"
-                    :disabled="odataExporting"
-                    @click="odataExport"
-                    title="Выгрузить в 1С"
-                >
-                    <i v-if="odataExporting" class="fa fa-spinner fa-spin"></i>
-                    <i v-else class="fa fa-upload"></i>
-                    Выгрузить в 1С
-                </button>
-                <button
                     class="btn btn-success"
                     v-if="canEdit"
                     :disabled="loading"
@@ -202,32 +191,8 @@
                         multiple
                     />
 
-                    <template v-if="transactions.length">
-                        <table class="table table-sm table-bordered admin-table-firm my-3">
-                            <template v-for="group in groupedTransactions" :key="group.invoiceId ?? 'unallocated'">
-                                <tbody>
-                                <tr v-if="group.invoiceId" class="table-info">
-                                    <th colspan="3" class="text-center">
-                                        <a :href="routeUri('adminInvoiceView', {id: group.invoiceId})" target="_blank"
-                                           class="link-firm">
-                                            Счёт №{{ group.invoiceId }}
-                                        </a>
-                                    </th>
-                                </tr>
-                                <tr class="table-success">
-                                    <th>Услуга</th>
-                                    <th class="text-end">Сумма</th>
-                                    <th class="text-end">Дата</th>
-                                </tr>
-                                <tr v-for="t in group.transactions" :key="t.id">
-                                    <td>{{ t.name }}</td>
-                                    <td class="text-end">{{ formatMoney(t.cost) }}</td>
-                                    <td class="text-end">{{ t.createdAt }}</td>
-                                </tr>
-                                </tbody>
-                            </template>
-                        </table>
-                    </template>
+                    <payment-billing-history v-if="billing && payment.id" :payment="payment" :billing="billing"
+                                             @refresh="refreshBilling" />
                 </template>
 
                 <template #footer>
@@ -262,14 +227,12 @@ import CustomCalendar                          from '@common/form/CustomCalendar
 import CustomCheckbox                          from '@common/form/CustomCheckbox.vue';
 import CustomTextarea                          from '@common/form/CustomTextarea.vue';
 import SearchSelect                            from '@common/form/SearchSelect.vue';
+import PaymentBillingHistory                   from './PaymentBillingHistory.vue';
 import PaymentsManageList                      from './PaymentsManageList.vue';
 import { usePermissions }                      from '@composables/usePermissions.js';
 import { usePaymentsManage }                   from './usePaymentsManage.js';
-import { useResponseError }                    from '@composables/useResponseError';
 import { routeUri }                            from '@utils/routeUri.js';
-import { ApiAdminPaymentManageAccountBalance, ApiAdminPaymentManageOdataExport } from '@api';
-
-const { parseResponseErrors, showInfo, showDanger, showSuccess } = useResponseError();
+import { ApiAdminPaymentManageAccountBalance } from '@api';
 
 const props = defineProps({
     invoice   : {
@@ -322,23 +285,12 @@ const {
           saveAction,
           selectedId,
           showDialog,
-          transactions,
+          billing,
+          refreshBilling,
+          errors,
       } = usePaymentsManage(props, emit);
 
-const groupedTransactions = computed(() => {
-    const groups = {};
-    for (const t of transactions.value) {
-        const key = t.invoiceId ?? 'unallocated';
-        if (!groups[key]) {
-            groups[key] = { invoiceId: t.invoiceId, transactions: [] };
-        }
-        groups[key].transactions.push(t);
-    }
-    return Object.values(groups);
-});
-
 const exportDate = ref('');
-const odataExporting = ref(false);
 
 const downloadExport = () => {
     if (!exportDate.value) {
@@ -346,20 +298,6 @@ const downloadExport = () => {
     }
     const url = routeUri('adminPaymentExport', {}, { date: exportDate.value });
     window.open(url, '_blank');
-};
-
-const odataExport = async () => {
-    odataExporting.value = true;
-    try {
-        const response = await ApiAdminPaymentManageOdataExport();
-        showSuccess(response.data?.message || 'Документы отправлены в 1С');
-    }
-    catch (error) {
-        parseResponseErrors(error);
-    }
-    finally {
-        odataExporting.value = false;
-    }
 };
 
 const accountBalance = ref(null);

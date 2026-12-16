@@ -111,6 +111,7 @@ class PreviewBillingMonth extends Command
             if (empty($keys['odata_basis_key']) && empty($keys['odata_contract_key'])) {
                 $report['issues'][] = $event->event_key . ' — проверить основание или договор услуги';
             }
+            unset($analytics['display']);
             $key = hash('sha256', json_encode([$account, $event->service_id, $analytics], JSON_THROW_ON_ERROR));
             $groups[$key] ??= [
                 'account_id' => $account,

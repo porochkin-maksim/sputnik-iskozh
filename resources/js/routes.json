@@ -725,6 +725,15 @@
             "invoiceId": "{invoiceId}"
         }
     },
+    "adminPaymentManageCorrection": {
+        "name": "admin.payment.manage.correction",
+        "displayName": "",
+        "method": "post",
+        "uri": "\/admin\/invoices\/payments\/manage\/json\/correction\/{paymentId}",
+        "args": {
+            "paymentId": "{paymentId}"
+        }
+    },
     "adminPaymentManageCreate": {
         "name": "admin.payment.manage.create",
         "displayName": "",

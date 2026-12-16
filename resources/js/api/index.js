@@ -523,6 +523,12 @@ export function ApiAdminPaymentManageCanPayAll(invoiceId, getParams = {}, postDa
     return apiClient.get(makeQuery('/admin/invoices/payments/manage/json/can-pay-all/'+invoiceId+'', getParams), prepareRequestData(postData));
 }
 
+export function ApiAdminPaymentManageCorrection(paymentId, getParams = {}, postData = null) {
+    // see admin.payment.manage.correction
+    // controller: App\Http\Controllers\Admin\Billing\PaymentCorrectionController
+    return apiClient.post(makeQuery('/admin/invoices/payments/manage/json/correction/'+paymentId+'', getParams), prepareRequestData(postData));
+}
+
 export function ApiAdminPaymentManageCreate(getParams = {}, postData = null) {
     // see admin.payment.manage.create
     // controller: App\Http\Controllers\Admin\Billing\PaymentManageController@create

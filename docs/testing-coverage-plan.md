@@ -39,6 +39,11 @@
 - `SaveImportPaymentsCommand`
 - `SaveImportPaymentsInput`
 
+### Billing/Payment — карточка бухгалтера
+
+- `AllocationFlowTest` проверяет откат переноса при недостаточном остатке начисления, возврат и сторно, предпросмотр отмены округления и отклонение повторной отмены через HTTP.
+- В сценарии отмены округлённого платежа тест сопоставляет остатки карточки, кассы, профиля и админки.
+
 ### Этап 4 — Billing/Invoice (core)
 - `SaveCommand`
 - `SaveValidator`

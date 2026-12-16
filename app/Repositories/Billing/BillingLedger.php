@@ -3,6 +3,7 @@
 namespace App\Repositories\Billing;
 
 use App\Models\Billing\Allocation;
+use App\Models\Billing\Claim;
 use App\Models\Billing\Payment;
 use App\Models\Billing\Service;
 use Core\Exceptions\ValidationException;
@@ -43,6 +44,7 @@ final class BillingLedger
     public static function allocation(Allocation $row, bool $opening = false, ?string $reason = null, ?string $group = null): void
     {
         $service = Service::query()->find($row->service_id);
+        $claim   = Claim::query()->find($row->claim_id);
         DB::table('billing_events')->insert([
             'event_key' => 'allocation:' . $row->id,
             'kind' => $opening ? 'opening_allocation' : 'allocation',
@@ -57,7 +59,13 @@ final class BillingLedger
             'group_id' => $group,
             'accounting_date' => $row->created_at?->toDateString(),
             'analytics' => json_encode(self::snapshot() + ($service?->only(['type', 'odata_operation', 'odata_basis_key',
-                'odata_contract_key', 'odata_article_key']) ?? []), JSON_THROW_ON_ERROR),
+                'odata_contract_key', 'odata_article_key']) ?? []) + [
+                'display' => [
+                    'invoice_id' => $claim?->invoice_id,
+                    'claim'      => $claim?->name,
+                    'service'    => $service?->name,
+                ],
+            ], JSON_THROW_ON_ERROR),
         ]);
     }
 

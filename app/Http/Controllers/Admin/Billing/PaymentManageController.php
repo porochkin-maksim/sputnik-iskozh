@@ -20,6 +20,7 @@ use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\App\Billing\Allocation\AllocateCommand;
 use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Payment\DeletePaymentCommand;
+use Core\App\Billing\Payment\GetPaymentHistoryCommand;
 use Core\App\Billing\Payment\LinkPaymentCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Account\AccountIdEnum;
@@ -65,6 +66,7 @@ class PaymentManageController extends Controller
         private readonly AllocateAllCommand        $allocateAllCommand,
         private readonly RecalcClaimsPaidCommand   $recalcClaimsPaidCommand,
         private readonly DeletePaymentCommand        $deletePaymentCommand,
+        private readonly GetPaymentHistoryCommand    $getPaymentHistoryCommand,
     )
     {
     }
@@ -125,7 +127,7 @@ class PaymentManageController extends Controller
 
                 return $payment
                     ->setAllocatedSum($allocated)
-                    ->setUnallocatedSum(round((float) $payment->getNetCost() - $allocated, 2))
+                    ->setUnallocatedSum($payment->isVerified() ? round((float) $payment->getNetCost() - $allocated, 2) : 0.0)
                 ;
             });
         }
@@ -223,6 +225,7 @@ class PaymentManageController extends Controller
         return response()->json([
             'payment'      => new PaymentResource($payment),
             'transactions' => $this->makeAllocationRows($payment),
+            'billing'      => $this->getPaymentHistoryCommand->execute($paymentId, lc::roleDecorator()->can(PermissionEnum::PAYMENTS_EDIT)),
             'accounts'     => new AccountsSelectResource($this->accountService->getAllSorted(), false),
             'periods'      => new PeriodsSelectResource($this->periodService->getOpenPeriods()),
         ]);
@@ -438,7 +441,7 @@ class PaymentManageController extends Controller
         }
 
         $free = round((float) $payment->getNetCost() - $allocated, 2);
-        if ($free > 0) {
+        if ($payment->isVerified() && $free > 0) {
             $rows[] = new PaymentFreeAmountResource($payment, $free);
         }
 

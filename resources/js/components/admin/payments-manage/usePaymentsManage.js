@@ -66,7 +66,7 @@ export function usePaymentsManage (props, emit) {
         }
     };
 
-    const transactions = ref([]);
+    const billing = ref(null);
 
     const getAction = async () => {
         try {
@@ -76,7 +76,7 @@ export function usePaymentsManage (props, emit) {
             payment.value.periods  = response.data.periods || [];
             payment.value.cost     = parseFloat(payment.value.cost).toFixed(2);
             payment.value.comment  = payment.value.comment ? String(payment.value.comment) : null;
-            transactions.value     = response.data.transactions || [];
+            billing.value          = response.data.billing ?? null;
             showDialog.value       = true;
         }
         catch (error) {
@@ -146,11 +146,28 @@ export function usePaymentsManage (props, emit) {
         payment.value    = null;
         selectedId.value = null;
         files.value      = [];
+        billing.value    = null;
     };
 
     const onSaved = () => {
         reloadList.value = true;
         emit('update:reload', true);
+    };
+
+    const refreshBilling = async () => {
+        onSaved();
+        const currentPayment = payment.value;
+        if (!currentPayment?.id) return;
+
+        try {
+            const response = await ApiAdminPaymentManageView(currentPayment.id);
+            if (payment.value === currentPayment) {
+                billing.value = response.data.billing ?? null;
+            }
+        }
+        catch (error) {
+            parseResponseErrors(error);
+        }
     };
 
     const chooseFiles = () => {
@@ -213,7 +230,9 @@ export function usePaymentsManage (props, emit) {
 
     return {
         canSave,
-        transactions,
+        billing,
+        errors,
+        refreshBilling,
         clearError,
         closeAction,
         chooseFiles,

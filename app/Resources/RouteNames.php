@@ -237,6 +237,7 @@ abstract class RouteNames
     public const string ADMIN_PAYMENT_MANAGE_CAN_PAY_ALL              = 'admin.payment.manage.can-pay-all';
     public const string ADMIN_PAYMENT_MANAGE_PAY_ALL                  = 'admin.payment.manage.pay-all';
     public const string ADMIN_PAYMENT_MANAGE_UNALLOCATED_TRANSACTIONS = 'admin.payment.manage.unallocated-transactions';
+    public const string ADMIN_PAYMENT_MANAGE_CORRECTION               = 'admin.payment.manage.correction';
     public const string ADMIN_PAYMENT_MANAGE_PAY_CLAIM                = 'admin.payment.manage.pay-claim';
     public const string ADMIN_PAYMENT_MANAGE_ACCOUNT_BALANCE          = 'admin.payment.manage.account-balance';
     public const string ADMIN_PAYMENT_EXPORT                          = 'admin.payment.export';

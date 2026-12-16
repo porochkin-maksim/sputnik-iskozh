@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Models\Access\RoleToPermissions;
 use App\Models\Account\Account;
 use App\Models\Billing\Allocation;
 use App\Models\Billing\Claim;
@@ -10,7 +11,10 @@ use App\Models\Billing\Payment;
 use App\Models\Billing\Period;
 use App\Models\Billing\Service;
 use App\Models\Billing\Transaction;
+use App\Models\User;
+use App\Resources\RouteNames;
 use Carbon\Carbon;
+use Core\Domains\Access\PermissionEnum;
 use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\App\Billing\Allocation\AllocateCommand;
 use Core\App\Billing\Allocation\ReverseAllocationCommand;
@@ -19,9 +23,12 @@ use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Payment\ResetPeriodPaymentsCommand;
 use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Service\ServiceTypeEnum;
+use Core\Domains\User\UserIdEnum;
 use Core\Exceptions\ValidationException;
 use Tests\Feature\FeatureTestCase;
+use Tests\Feature\WithAdminAccess;
 
 /**
  * Сценарии этапа 3 на настоящей базе: деньги лежат на балансе лицевого счёта,
@@ -29,6 +36,8 @@ use Tests\Feature\FeatureTestCase;
  */
 class AllocationFlowTest extends FeatureTestCase
 {
+    use WithAdminAccess;
+
     private Account $account;
 
     protected function setUp(): void
@@ -38,9 +47,73 @@ class AllocationFlowTest extends FeatureTestCase
         $this->account = Account::factory()->create();
     }
 
+    public function test_payment_card_corrections_preserve_money_and_reject_replays(): void
+    {
+        if (User::query()->find(UserIdEnum::OWNER) === null) {
+            User::factory()->create(['id' => UserIdEnum::OWNER]);
+        }
+        $admin = $this->createAdminUser();
+        $this->grantPermission($admin, PermissionEnum::ADMIN_ACCESS);
+        $invoice = $this->makeInvoice();
+        $source = $this->makeClaim($invoice, 40.0);
+        $target = $this->makeClaim($invoice, 50.0);
+        $payment = $this->makePayment(100.0);
+        \App\Repositories\Billing\BillingLedger::receipt($payment);
+        app(AllocateCommand::class)->execute($source->id, 40.0);
+        $allocation = Allocation::query()->sole();
+        $view = route(RouteNames::ADMIN_PAYMENT_MANAGE_VIEW, $payment->id);
+        $correction = route(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION, $payment->id);
+        $move = ['kind' => 'reallocate', 'allocationId' => $allocation->id, 'targetId' => $target->id, 'reason' => 'Исправление'];
+
+        $this->actingAs($admin);
+        \lc::reset();
+        $this->getJson($view)
+            ->assertOk()->assertJsonPath('billing.free', 6000)->assertJsonPath('billing.allocated', 4000)
+            ->assertJsonPath('billing.events.1.canCorrect', false);
+        $this->postJson($correction, $move)->assertForbidden();
+
+        $this->grantPermission($admin, PermissionEnum::PAYMENTS_EDIT);
+
+        $other = $this->makePayment(1.0);
+        \App\Repositories\Billing\BillingLedger::receipt($other);
+        $this->postJson(route(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION, $other->id), $move)->assertUnprocessable();
+        $smallTarget = $this->makeClaim($invoice, 39.99);
+        $this->postJson($correction, array_replace($move, ['targetId' => $smallTarget->id]))->assertUnprocessable();
+        $this->assertNull($allocation->refresh()->reversed_at);
+        $this->getJson($view)->assertOk()->assertJsonCount(2, 'billing.events');
+        $this->postJson($correction, $move)->assertOk();
+        $this->artisan('billing:reconcile')->assertSuccessful();
+        $this->postJson($correction, $move)->assertUnprocessable();
+        $history = $this->getJson($view)->assertOk()
+            ->assertJsonPath('billing.free', 6000)
+            ->assertJsonPath('billing.events.2.reason', 'Исправление')
+            ->assertJsonPath('billing.events.2.actorId', $admin->id)
+            ->json('billing.events');
+        $this->assertSame($history[1]['id'], $history[2]['originalId']);
+        $this->assertSame($history[2]['group'], $history[3]['group']);
+
+        $refund = ['kind' => 'refund', 'amount' => 6001, 'expectedFree' => 6000, 'reference' => 'R-1', 'reason' => 'Возврат'];
+        $this->postJson($correction, $refund)->assertUnprocessable();
+        $refund['amount'] = 5000;
+        $this->postJson($correction, array_replace($refund, ['expectedFree' => 5900]))->assertUnprocessable();
+        $this->postJson($correction, $refund)->assertOk();
+        $this->artisan('billing:reconcile')->assertSuccessful();
+        $this->postJson($correction, array_replace($refund, ['expectedFree' => 1000, 'amount' => 500]))->assertUnprocessable();
+        $reverse = ['kind' => 'reversal', 'allocationId' => $history[3]['allocationId'], 'reason' => 'Освобождение'];
+        $this->postJson($correction, $reverse)->assertOk();
+        $this->postJson($correction, $reverse)->assertUnprocessable();
+        $this->getJson($view)->assertOk()
+            ->assertJsonPath('billing.free', 5000)->assertJsonPath('billing.debited', 5000)
+            ->assertJsonPath('billing.allocated', 0)->assertJsonPath('billing.events.4.reference', 'R-1');
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
     public function test_cash_rounding_and_cancellation(): void
     {
-        $user = \App\Models\User::factory()->create();
+        $user = $this->createAdminUser();
+        $user->accounts()->attach($this->account->id);
+        $this->grantPermission($user, PermissionEnum::ADMIN_ACCESS);
+        $this->grantPermission($user, PermissionEnum::PAYMENTS_EDIT);
         $invoice = $this->makeInvoice();
         $claim = $this->makeClaim($invoice, 1234.57);
         $recalc = app(RecalcClaimsPaidCommand::class);
@@ -56,8 +129,36 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertDatabaseHas('billing_events', ['kind' => 'cash_rounding', 'amount' => 0.43, 'actor_id' => $user->id]);
         $this->artisan('billing:reconcile')->assertSuccessful();
         app(ReverseAllocationCommand::class)->forClaim($claim->id, $user->id);
-        app(\Core\App\Billing\Payment\RecordPaymentDebitCommand::class)
-            ->execute($payment, 'cancellation', 1235, 'cash-1', 'Ошибка', $user->id);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+        $view = route(RouteNames::ADMIN_PAYMENT_MANAGE_VIEW, $payment);
+        $correction = route(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION, $payment);
+        $this->actingAs($user);
+        \lc::reset();
+        $balance = $this->getJson($view)->assertOk()
+            ->assertJsonPath('billing.roundingCancellation.invoiceId', $invoice->id)
+            ->assertJsonPath('billing.roundingCancellation.rounding', 43)
+            ->assertJsonPath('billing.roundingCancellation.remaining', 123457)
+            ->json('billing.free');
+        $adminBalance = $this->getJson(route(RouteNames::ADMIN_PAYMENT_MANAGE_ACCOUNT_BALANCE, $this->account->id))
+            ->assertOk()->json('balance');
+        $profileBalance = $this->getJson(route(RouteNames::PROFILE_PAYMENTS_LIST))->assertOk()->json('balance');
+        $treasuryAccounts = $this->postJson(route(RouteNames::TREASURY_SEARCH), ['query' => $this->account->number])
+            ->assertOk()->json('accounts');
+        $treasuryAccount = collect($treasuryAccounts)->firstWhere('id', $this->account->id);
+        $this->assertNotNull($treasuryAccount);
+        $this->assertSame(123500, $balance);
+        $this->assertSame($balance, Kopecks::from((float) $adminBalance));
+        $this->assertSame($balance, Kopecks::from((float) $profileBalance));
+        $this->assertSame($balance, Kopecks::from((float) $treasuryAccount['balance']));
+        $cancellation = [
+            'kind' => 'cancellation', 'amount' => 123500, 'expectedFree' => $balance,
+            'reference' => 'cash-1', 'reason' => 'Ошибка',
+        ];
+        $this->postJson($correction, $cancellation)->assertOk();
+        $this->postJson($correction, $cancellation)->assertUnprocessable();
+        $this->getJson($view)->assertOk()
+            ->assertJsonPath('billing.free', Kopecks::from($this->balance()))
+            ->assertJsonPath('billing.roundingCancellation', null);
         $this->assertSame(1234.57, (float) $invoice->refresh()->cost);
         $this->assertSame(0.0, (float) $claim->refresh()->cash_rounding);
         $this->assertSame(0.0, $this->balance());
@@ -567,6 +668,16 @@ class AllocationFlowTest extends FeatureTestCase
 
         $this->assertSame(0.0, $this->paidOf($claim));
         $this->assertSame(500.0, $this->balance());
+    }
+
+    private function grantPermission(User $user, PermissionEnum $permission): void
+    {
+        RoleToPermissions::create([
+            RoleToPermissions::ROLE       => $user->roles()->first()->id,
+            RoleToPermissions::PERMISSION => $permission->value,
+        ]);
+        \lc::reset();
+        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
     }
 
     private function makeInvoice(?Carbon $periodStart = null, InvoiceTypeEnum $type = InvoiceTypeEnum::REGULAR): Invoice
