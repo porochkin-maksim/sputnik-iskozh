@@ -470,6 +470,22 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(0.0, $this->balance());
     }
 
+    public function test_selected_invoice_receives_only_the_last_kopeck_after_older_debt(): void
+    {
+        $selected = $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $current = $this->makeClaim($selected, 1000.0);
+        $debt = $this->makeClaim($this->makeInvoice(), 500.0, ServiceTypeEnum::DEBT);
+        $this->makePayment(500.01)->update([Payment::INVOICE_ID => $selected->id]);
+
+        $recalc = app(RecalcClaimsPaidCommand::class);
+        $recalc->execute($selected->id);
+        $recalc->execute($selected->id);
+
+        $this->assertSame(500.0, $this->paidOf($debt));
+        $this->assertSame(0.01, $this->paidOf($current));
+        $this->assertSame(0.0, $this->balance());
+    }
+
     public function test_allocate_all_pays_older_period_first_and_debt_before_fee(): void
     {
         $newInvoice = $this->makeInvoice(Carbon::parse('2027-01-01'));

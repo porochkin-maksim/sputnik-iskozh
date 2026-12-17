@@ -152,6 +152,9 @@
                         </div>
                     </div>
 
+                    <div v-if="!isViewingOther && acquiringAvailable && invoice.acquiring?.length" class="alert alert-info">
+                        Если у вас есть задолженность, платёж сначала пойдёт на её погашение.
+                    </div>
                     <div class="profile-invoice-actions">
                         <template v-if="!isViewingOther && acquiringAvailable">
                             <form v-for="amount in invoice.acquiring"
