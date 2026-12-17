@@ -1,8 +1,8 @@
 export function useFormat () {
-    const formatMoney = (amount, currency = '₽') => {
+    const formatMoney = (amount, currency = '₽', precision = 2) => {
         const formattedAmount = amount.toLocaleString('ru-RU', {
             minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
+            maximumFractionDigits: precision,
         });
         return `${formattedAmount} ${currency}`;
     };

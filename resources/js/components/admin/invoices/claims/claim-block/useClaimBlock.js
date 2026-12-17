@@ -1,3 +1,4 @@
+import { claimCost } from './claimCost.js';
 import {
     computed,
     onMounted,
@@ -49,20 +50,8 @@ export function useClaimBlock (props, emit) {
         );
 
         if (foundService) {
-            claim.value.tariff = parseFloat(foundService.cost).toFixed(2);
-            claim.value.cost   = parseFloat(foundService.cost).toFixed(2);
-        }
-    };
-
-    const onCostChanged = () => {
-        if (parseFloat(claim.value.tariff) > parseFloat(claim.value.cost)) {
-            claim.value.tariff = parseFloat(claim.value.cost).toFixed(2);
-        }
-    };
-
-    const onTariffChanged = () => {
-        if (parseFloat(claim.value.tariff) > parseFloat(claim.value.cost)) {
-            claim.value.cost = parseFloat(claim.value.tariff).toFixed(2);
+            claim.value.tariff = foundService.cost;
+            claim.value.cost   = claimCost(foundService.cost, claim.value.quantity);
         }
     };
 
@@ -86,7 +75,6 @@ export function useClaimBlock (props, emit) {
 
             if (servicesSelect.value.length) {
                 claim.value        = response.data.claim;
-                claim.value.tariff = parseFloat(claim.value.tariff).toFixed(2);
                 claim.value.cost   = parseFloat(claim.value.cost).toFixed(2);
                 claim.value.paid   = parseFloat(claim.value.paid).toFixed(2);
                 await onServiceIdChanged(claim.value.serviceId);
@@ -107,7 +95,6 @@ export function useClaimBlock (props, emit) {
             const response       = await ApiAdminClaimView(props.invoice.id, selectedId.value);
             servicesSelect.value = response.data.servicesSelect || [];
             claim.value          = response.data.claim;
-            claim.value.tariff   = parseFloat(claim.value.tariff).toFixed(2);
             claim.value.cost     = parseFloat(claim.value.cost).toFixed(2);
             claim.value.paid     = parseFloat(claim.value.paid).toFixed(2);
             showDialog.value     = true;
@@ -124,10 +111,10 @@ export function useClaimBlock (props, emit) {
             id        : claim.value.id,
             invoice_id: props.invoice.id,
             service_id: claim.value.serviceId,
-            tariff    : parseFloat(claim.value.tariff),
+            tariff    : claim.value.tariff,
             cost      : parseFloat(claim.value.cost),
             name      : claim.value.name,
-            quantity  : claim.value.quantity ? parseInt(claim.value.quantity) : null,
+            quantity  : claim.value.quantity,
         };
 
         try {
@@ -198,9 +185,7 @@ export function useClaimBlock (props, emit) {
         hideDialog,
         loading,
         makeAction,
-        onCostChanged,
         onServiceIdChanged,
-        onTariffChanged,
         onUpdatedCount,
         reloadList,
         saveAction,

@@ -8,6 +8,7 @@ use Core\Domains\Billing\Allocation\BalanceService;
 use Core\Domains\Billing\Claim\ClaimService;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
+use Core\Domains\Billing\BillingDecimal;
 use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Payment\CashRoundingRepositoryInterface;
 use Core\Domains\Billing\Payment\PaymentFactory;
@@ -61,7 +62,7 @@ readonly class TreasuryPaymentCommand
                 $this->rounding->apply($invoiceId, $paymentId, $userId, $parts);
             }
             foreach ($allocations as $row) {
-                $this->allocate->execute((int) ($row['claim_id'] ?? 0), (float) ($row['amount'] ?? 0), $userId, $accountId);
+                $this->allocate->execute((int) ($row['claim_id'] ?? 0), BillingDecimal::input($row['amount'] ?? null, 'allocations'), $userId, $accountId);
             }
 
             return $paymentId;

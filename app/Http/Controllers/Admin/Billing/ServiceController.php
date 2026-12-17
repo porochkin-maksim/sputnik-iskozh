@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Billing;
 
+use Core\Domains\Billing\BillingDecimal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
 use App\Http\Resources\Admin\Periods\PeriodsListResource;
@@ -112,7 +113,7 @@ class ServiceController extends Controller
             periodId  : $request->getIntOrNull('period_id'),
             type      : ServiceTypeEnum::tryFrom($request->getInt('type')),
             name      : $request->getStringOrNull('name'),
-            cost      : $request->getFloat('cost'),
+            cost      : BillingDecimal::input($request->input('cost'), 'cost', 6),
             periodFrom: $request->getDateOrNull('period_from'),
             periodTo  : $request->getDateOrNull('period_to'),
             odataOperation  : $request->getStringOrNull('odata_operation'),

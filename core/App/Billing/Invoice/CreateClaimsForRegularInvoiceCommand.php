@@ -2,7 +2,7 @@
 
 namespace Core\App\Billing\Invoice;
 
-use App\Services\Money\MoneyService;
+use Core\Domains\Billing\BillingDecimal;
 use Core\Domains\Account\AccountService;
 use Core\Domains\Billing\Claim\ClaimFactory;
 use Core\Domains\Billing\Claim\ClaimService;
@@ -36,23 +36,16 @@ readonly class CreateClaimsForRegularInvoiceCommand
                 continue;
             }
 
-            $cost   = null;
-            $tariff = MoneyService::parse($service->getCost());
-            if ($service->getType() === ServiceTypeEnum::MEMBERSHIP_FEE) {
-                $size = (int) $this->accountService->getById($invoice->getAccountId())?->getSize();
-                $cost = $tariff->multiply($size);
-            }
-            else {
-                $cost = MoneyService::parse($service->getCost());
-                $size = MoneyService::toInt($cost->divide(MoneyService::toFloat($tariff)));
-            }
+            $size = $service->getType() === ServiceTypeEnum::MEMBERSHIP_FEE
+                ? (int) $this->accountService->getById($invoice->getAccountId())?->getSize()
+                : 1;
 
             $claim = $this->claimFactory->makeDefault()
                 ->setInvoiceId($invoice->getId())
                 ->setServiceId($service->getId())
                 ->setTariff($service->getCost())
-                ->setCost(MoneyService::toFloat($cost))
-                ->setQuantity($service->getType() === ServiceTypeEnum::MEMBERSHIP_FEE ? $size : 1)
+                ->setCost(BillingDecimal::cost($service->getCost(), $size))
+                ->setQuantity($size)
             ;
 
             $this->claimService->save($claim);

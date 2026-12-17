@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Treasury;
 
+use Core\Domains\Billing\BillingDecimal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
 use App\Services\Money\MoneyService;
@@ -244,7 +245,6 @@ class TreasuryController extends Controller
     public function pay(DefaultRequest $request): JsonResponse
     {
         $accountId   = $request->getIntOrNull('account_id');
-        $amount      = $request->getFloat('amount');
         $allocations = $request->getArray('allocations', []);
 
         if ( ! $accountId) {
@@ -252,6 +252,11 @@ class TreasuryController extends Controller
         }
 
         try {
+            $amount = BillingDecimal::input($request->input('amount'), 'amount');
+            $cashCents = $request->input('cash_cents');
+            if ($cashCents !== null && ( ! is_scalar($cashCents) || is_bool($cashCents) || ! ctype_digit((string) $cashCents))) {
+                throw new ValidationException([], 'Неверная сумма наличных в копейках');
+            }
             $paymentId = $this->treasuryPayment->execute(
                 $accountId, $amount, $allocations, lc::user()->getId(),
                 $request->getIntOrNull('round_invoice_id'), $request->getIntOrNull('cash_cents'),

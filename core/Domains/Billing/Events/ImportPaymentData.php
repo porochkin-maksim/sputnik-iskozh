@@ -2,6 +2,8 @@
 
 namespace Core\Domains\Billing\Events;
 
+use Core\Domains\Billing\BillingDecimal;
+
 readonly class ImportPaymentData
 {
     public function __construct(
@@ -22,7 +24,7 @@ readonly class ImportPaymentData
     {
         return new self(
             invoiceId: (int) ($data['invoice_id'] ?? 0),
-            amount   : (float) ($data['amount'] ?? 0),
+            amount   : BillingDecimal::input($data['amount'] ?? null, 'amount'),
             accountId: isset($data['account_id']) ? (int) $data['account_id'] : null,
             name     : $data['name'] ?? null,
             source: $data['source'] ?? null,

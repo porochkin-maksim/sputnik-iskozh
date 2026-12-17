@@ -117,7 +117,7 @@ function formatBalance (balance) {
     if (balance === null || balance === undefined) {
         return '—';
     }
-    return Number(balance).toLocaleString('ru-RU', { minimumFractionDigits: 2 }) + ' ₽';
+    return Number(balance).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 6 }) + ' ₽';
 }
 
 function debtClass (debt) {

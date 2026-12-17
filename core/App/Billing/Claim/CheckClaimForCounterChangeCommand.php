@@ -4,7 +4,7 @@ namespace Core\App\Billing\Claim;
 
 use App\Models\Billing\Invoice;
 use App\Models\Counter\Counter;
-use App\Services\Money\MoneyService;
+use Core\Domains\Billing\BillingDecimal;
 use Carbon\Carbon;
 use Core\Domains\Account\AccountService;
 use Core\Domains\Billing\Claim\ClaimEntity;
@@ -82,7 +82,7 @@ readonly class CheckClaimForCounterChangeCommand
             return;
         }
 
-        $delta = $history->getValue() - $previous->getValue();
+        $delta = round($history->getValue() - $previous->getValue(), 6);
 
         if ((float) $delta <= 0) {
             $this->deleteClaim($claim);
@@ -156,9 +156,9 @@ readonly class CheckClaimForCounterChangeCommand
                 ->setName(sprintf('Оплата %s кВт по счётчику "%s"', $delta, $counter->getNumber()));
         }
 
-        $deltaMoney = MoneyService::parse($delta)->multiply($service->getCost());
-        $hasChanges = $claim->getCost() !== MoneyService::toFloat($deltaMoney);
-        $claim->setCost(MoneyService::toFloat($deltaMoney));
+        $cost = BillingDecimal::cost($service->getCost(), $delta);
+        $hasChanges = $claim->getCost() !== $cost;
+        $claim->setTariff($service->getCost())->setCost($cost);
         $claim = $this->claimService->save($claim);
 
         $this->invoiceService->recalcInvoice($linkingInvoice->getId(), true);
@@ -170,7 +170,7 @@ readonly class CheckClaimForCounterChangeCommand
                 $counter->getNumber(),
                 $account->getNumber(),
                 $delta,
-                MoneyService::parse($service->getCost()),
+                $service->getCost() . ' ₽',
             );
 
             $this->historyChangesService->writeToHistory(

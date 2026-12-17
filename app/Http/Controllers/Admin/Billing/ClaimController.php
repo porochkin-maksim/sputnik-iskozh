@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Billing;
 
+use Core\Domains\Billing\BillingDecimal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
 use App\Http\Resources\Admin\Claims\ClaimResource;
@@ -98,10 +99,10 @@ class ClaimController extends Controller
             id       : $request->getIntOrNull('id'),
             invoiceId: $request->getIntOrNull('invoice_id'),
             serviceId: $request->getIntOrNull('service_id'),
-            tariff   : $request->getFloat('tariff'),
-            cost     : $request->getFloat('cost'),
+            tariff   : BillingDecimal::input($request->input('tariff'), 'tariff', 6),
+            cost     : BillingDecimal::input($request->input('cost'), 'cost'),
             name     : $request->getStringOrNull('name'),
-            quantity : $request->getFloat('quantity'),
+            quantity : BillingDecimal::input($request->input('quantity'), 'quantity', 6),
         );
 
         if ($claim === null) {

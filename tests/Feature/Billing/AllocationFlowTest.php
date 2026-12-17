@@ -297,6 +297,20 @@ class AllocationFlowTest extends FeatureTestCase
         }
     }
 
+    public function test_fractional_claim_survives_repeated_recalculation(): void
+    {
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 1.0);
+        $claim->update(['tariff' => 1.005001, 'quantity' => 1.750001]);
+        for ($i = 0; $i < 2; $i++) {
+            app(RecalcClaimsPaidCommand::class)->execute($invoice->id);
+            $this->assertSame(1.005001, $claim->refresh()->tariff);
+            $this->assertSame(1.750001, $claim->quantity);
+            $this->assertSame(1.76, $claim->cost);
+            $this->assertSame(1.76, $invoice->refresh()->cost);
+        }
+    }
+
     public function test_zero_quantity_and_last_kopeck(): void
     {
         $invoice = $this->makeInvoice();

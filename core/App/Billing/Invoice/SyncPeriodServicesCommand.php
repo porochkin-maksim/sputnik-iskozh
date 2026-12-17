@@ -2,7 +2,7 @@
 
 namespace Core\App\Billing\Invoice;
 
-use App\Services\Money\MoneyService;
+use Core\Domains\Billing\BillingDecimal;
 use Core\App\Billing\Claim\DeleteClaimCommand;
 use Core\Domains\Account\AccountIdEnum;
 use Core\Domains\Account\AccountService;
@@ -99,13 +99,15 @@ readonly class SyncPeriodServicesCommand
                     continue;
                 }
 
-                [$cost, $size] = $this->calculateClaimCost($service, $invoice);
+                $size = $service->getType() === ServiceTypeEnum::MEMBERSHIP_FEE
+                    ? (int) $this->accountService->getById($invoice->getAccountId())?->getSize()
+                    : 1;
 
                 $claim = $this->claimFactory->makeDefault()
                     ->setInvoiceId($invoice->getId())
                     ->setServiceId($service->getId())
                     ->setTariff($service->getCost())
-                    ->setCost(MoneyService::toFloat($cost))
+                    ->setCost(BillingDecimal::cost($service->getCost(), $size))
                     ->setQuantity($size)
                 ;
 
@@ -125,21 +127,5 @@ readonly class SyncPeriodServicesCommand
             'skipped'   => $skipped,
             'processed' => $processed,
         ];
-    }
-
-    private function calculateClaimCost($service, $invoice): array
-    {
-        $tariff = MoneyService::parse($service->getCost());
-
-        if ($service->getType() === ServiceTypeEnum::MEMBERSHIP_FEE) {
-            $size = (int) $this->accountService->getById($invoice->getAccountId())?->getSize();
-            $cost = $tariff->multiply($size);
-        }
-        else {
-            $cost = MoneyService::parse($service->getCost());
-            $size = MoneyService::toInt($cost->divide(MoneyService::toFloat($tariff)));
-        }
-
-        return [$cost, $size];
     }
 }

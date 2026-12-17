@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Public\Requests;
 use App\Http\Controllers\Controller;
 use Core\App\Billing\Acquiring\CreatePaymentLinkCommand;
 use Core\Domains\Billing\Acquiring\Exceptions\ProviderProcessException;
+use Core\Domains\Billing\BillingDecimal;
+use Core\Exceptions\ValidationException;
 use lc;
 
 class AcquringController extends Controller
@@ -15,17 +17,17 @@ class AcquringController extends Controller
     {
     }
 
-    public function create(int $invoiceId, float $amount)
+    public function create(int $invoiceId, string $amount)
     {
         try {
-            $link = $this->command->execute($invoiceId, abs($amount), lc::user()->getId());
+            $link = $this->command->execute($invoiceId, BillingDecimal::input($amount, 'amount'), lc::user()->getId());
 
             if ($link === null) {
                 return back()->with('error', 'Invoice not found');
             }
 
             return redirect($link);
-        } catch (ProviderProcessException $e) {
+        } catch (ProviderProcessException|ValidationException $e) {
             return back()->with('error', $e->getMessage());
         }
     }

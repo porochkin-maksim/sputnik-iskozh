@@ -127,14 +127,14 @@ readonly class InvoiceImportService
     {
         $lockName = LockNameEnum::SAVE_IMPORT_PAYMENTS_JOB;
 
-        if ( ! $this->lockService->acquire($lockName)) {
-            abort(403, 'Задача уже запущена');
-        }
-
         $normalizedPaymentsData = array_map(
             static fn(array $paymentData): ImportPaymentData => ImportPaymentData::fromArray($paymentData + ['name' => $name]),
             $paymentsData,
         );
+
+        if ( ! $this->lockService->acquire($lockName)) {
+            abort(403, 'Задача уже запущена');
+        }
 
         $this->eventDispatcher->dispatch(
             new ImportPaymentsSaveRequested($normalizedPaymentsData, $lockName),

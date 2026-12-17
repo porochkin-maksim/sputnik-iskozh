@@ -75,6 +75,14 @@ class InvoiceImportServiceTest extends TestCase
         }
     }
 
+    public function test_invalid_amount_is_rejected_before_import_lock(): void
+    {
+        $this->lockService->expects($this->never())->method('acquire');
+        $this->eventDispatcher->expects($this->never())->method('dispatch');
+        $this->expectException(\Core\Exceptions\ValidationException::class);
+        $this->service->savePayments([['invoice_id' => 1, 'amount' => '10.01 руб']]);
+    }
+
     public function test_save_payments_dispatches_event(): void
     {
         $this->lockService->expects($this->once())

@@ -45,7 +45,7 @@
                         <td class="text-end">{{ service.name }}</td>
                         <td class="text-end">{{ service.periodFrom ? formatDate(service.periodFrom) : '-' }}</td>
                         <td class="text-end">{{ service.periodTo ? formatDate(service.periodTo) : '-' }}</td>
-                        <td class="text-end pe-3">{{ formatMoney(service.cost) }}</td>
+                        <td class="text-end pe-3">{{ formatMoney(service.cost, '₽', 6) }}</td>
                         <td class="table-thin-column">
                             <div class="d-flex justify-content-end gap-1 flex-nowrap">
                                 <button

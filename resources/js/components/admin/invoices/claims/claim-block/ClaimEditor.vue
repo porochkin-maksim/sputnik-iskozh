@@ -38,9 +38,9 @@
                     :errors="errors?.tariff"
                     label="Тариф"
                     type="number"
-                    step="0.01"
+                    step="0.000001"
                     :disabled="!canEdit || !claim.actions.edit || loading"
-                    @update:modelValue="onTariffChanged"
+                    @update:modelValue="recalcCost"
                 />
             </div>
 
@@ -50,10 +50,10 @@
                     :errors="errors?.quantity"
                     label="Количество"
                     type="number"
-                    step="0.1"
-                    min="1"
+                    step="0.000001"
+                    min="0.000001"
                     :disabled="!canEdit || !claim.actions.edit || loading"
-                    @update:modelValue="onQuantityChanged"
+                    @update:modelValue="recalcCost"
                 />
             </div>
 
@@ -85,6 +85,7 @@
 </template>
 
 <script setup>
+import { claimCost } from './claimCost.js';
 import CustomInput        from '@common/form/CustomInput.vue';
 import SimpleSelect       from '@common/form/SimpleSelect.vue';
 import ViewDialog         from '@common/ViewDialog.vue';
@@ -106,22 +107,9 @@ const props = defineProps({
     showDialog    : { type: Boolean, required: true },
 });
 
-const emit = defineEmits(['clear-error', 'cost-changed', 'hidden', 'save', 'service-id-changed', 'tariff-changed']);
+const emit = defineEmits(['clear-error', 'hidden', 'save', 'service-id-changed']);
 
 const recalcCost = () => {
-    const tariff   = parseFloat(props.claim?.tariff);
-    const quantity = parseFloat(props.claim?.quantity);
-    if ( ! isNaN(tariff) && ! isNaN(quantity) && quantity >= 1) {
-        props.claim.cost = (tariff * quantity).toFixed(2);
-    }
-};
-
-const onTariffChanged = () => {
-    recalcCost();
-    emit('tariff-changed');
-};
-
-const onQuantityChanged = () => {
-    recalcCost();
+    props.claim.cost = claimCost(props.claim.tariff, props.claim.quantity);
 };
 </script>

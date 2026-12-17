@@ -17,7 +17,7 @@
                     {{ history.isVerified ? 'Проверено' : 'Не проверено' }}
                 </span>
                 <span v-if="history.claim" class="text-secondary small">
-                    Оплачено: {{ formatMoney(history.claim.paid) }}/{{ formatMoney(history.claim.cost) }} по тарифу {{ formatMoney(history.claim.tariff) }}
+                    Оплачено: {{ formatMoney(history.claim.paid) }}/{{ formatMoney(history.claim.cost) }} по тарифу {{ formatMoney(history.claim.tariff, '₽', 6) }}
                 </span>
             </div>
             <div class="mt-3">

@@ -2,7 +2,7 @@
 
 namespace Core\App\Billing\Claim;
 
-use Core\Domains\Billing\Kopecks;
+use Core\Domains\Billing\BillingDecimal;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimFactory;
 use Core\Domains\Billing\Claim\ClaimService;
@@ -56,11 +56,11 @@ readonly class SaveCommand
 
         $claim
             ->setName($name)
-            ->setTariff($tariff ? : $cost)
+            ->setTariff($tariff ?? $cost)
             ->setQuantity($quantity)
         ;
 
-        $claim->setCost(Kopecks::round((float) $claim->getTariff() * ($claim->getQuantity() ?? 1.0)));
+        $claim->setCost(BillingDecimal::cost($claim->getTariff(), $quantity));
 
         $saved = $this->claimService->save($claim);
 

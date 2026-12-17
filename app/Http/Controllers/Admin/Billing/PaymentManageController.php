@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin\Billing;
 
+use Core\Domains\Billing\BillingDecimal;
+use Core\Domains\Billing\Kopecks;
 use App\Exports\PaymentsExport\PaymentsExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DefaultRequest;
@@ -245,7 +247,7 @@ class PaymentManageController extends Controller
         $payment = $this->linkPaymentCommand->execute(
             $request->getIntOrNull('id'),
             $request->getStringOrNull('name'),
-            $request->getFloat('cost'),
+            BillingDecimal::input($request->input('cost'), 'cost'),
             $request->getStringOrNull('comment'),
             $request->getIntOrNull('account_id'),
             $request->getBool('verified'),
@@ -299,7 +301,7 @@ class PaymentManageController extends Controller
         $totalClaimsCost = 0;
         $claims          = $invoice->getClaims() ? : [];
         foreach ($claims as $claim) {
-            $claimCost = $claim->getPayable() - ($claim->getPaid() ?? 0);
+            $claimCost = Kopecks::from($claim->getPayable()) - Kopecks::from($claim->getPaid() ?? 0);
             if ($claimCost > 0) {
                 $totalClaimsCost += $claimCost;
             }
@@ -307,10 +309,10 @@ class PaymentManageController extends Controller
 
         return response()->json([
             'invoiceId'     => $invoiceId,
-            'totalClaims'   => $totalClaimsCost,
+            'totalClaims'   => Kopecks::rubles($totalClaimsCost),
             'totalPayments' => $balance,
-            'canCover'      => $balance >= (float) $totalClaimsCost,
-            'willPay'       => min($balance, $totalClaimsCost),
+            'canCover'      => Kopecks::from($balance) >= $totalClaimsCost,
+            'willPay'       => min($balance, Kopecks::rubles($totalClaimsCost)),
         ]);
     }
 
@@ -340,7 +342,7 @@ class PaymentManageController extends Controller
 
         $this->allocateCommand->execute(
             $request->getInt('claim_id'),
-            $request->getFloat('cost'),
+            BillingDecimal::input($request->input('cost'), 'cost'),
             lc::user()->getId(),
         );
 

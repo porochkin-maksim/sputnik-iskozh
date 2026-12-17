@@ -10,7 +10,7 @@
         </td>
         <td>{{ claim.service }}</td>
         <td class="text-end">{{ claim.quantity ?? '—' }}</td>
-        <td class="text-end">{{ formatMoney(claim.tariff) }}</td>
+        <td class="text-end">{{ formatMoney(claim.tariff, '₽', 6) }}</td>
         <td class="text-end">{{ formatMoney(claim.cost) }}</td>
         <td class="text-end">{{ formatMoney(claim.paid) }}</td>
         <td class="text-end">{{ formatMoney(claim.delta) }}</td>

@@ -2,6 +2,7 @@
 
 namespace Core\App\Billing\Invoice;
 
+use Core\Domains\Billing\BillingDecimal;
 use Core\Domains\Billing\Kopecks;
 use Core\App\Billing\Allocation\AllocateAllCommand;
 use Core\Contracts\AccountLockInterface;
@@ -115,7 +116,7 @@ readonly class RecalcClaimsPaidCommand
                 continue;
             }
             $claim->setQuantity($claim->getQuantity() ?? 1.00);
-            $claim->setCost(Kopecks::round((float) $claim->getTariff() * (float) $claim->getQuantity()));
+            $claim->setCost(BillingDecimal::cost((float) $claim->getTariff(), $claim->getQuantity()));
         }
 
         return $claims;
@@ -125,16 +126,16 @@ readonly class RecalcClaimsPaidCommand
     {
         $claims = $this->recalcCosts($invoice->getId());
 
-        $totalCost = 0.0;
+        $totalCost = 0;
         foreach ($claims as $claim) {
             $claim->setPaid($claim->getCost());
-            $totalCost += (float) $claim->getCost();
+            $totalCost += Kopecks::from((float) $claim->getCost());
         }
         $this->claimService->saveCollection($claims);
 
         $invoice
-            ->setCost(round($totalCost, 2))
-            ->setPaid(round($totalCost, 2))
+            ->setCost(Kopecks::rubles($totalCost))
+            ->setPaid(Kopecks::rubles($totalCost))
             ->setDebt(0.0)
             ->setRounding(0.0)
         ;
@@ -161,22 +162,20 @@ readonly class RecalcClaimsPaidCommand
 
     private function recalcInvoice(InvoiceEntity $invoice, ClaimCollection $claims): void
     {
-        $totalCost  = 0.0;
-        $totalPaid  = 0.0;
-        $debtAmount = 0.0;
+        $totalCost  = 0;
+        $totalPaid  = 0;
+        $debtAmount = 0;
         foreach ($claims as $claim) {
-            $totalCost += (float) $claim->getCost();
-            $totalPaid += (float) $claim->getPaid();
+            $totalCost += Kopecks::from((float) $claim->getCost());
+            $totalPaid += Kopecks::from((float) $claim->getPaid());
             if ($claim->getService()?->getType()?->isDebt()) {
-                $debtAmount += (float) $claim->getCost();
+                $debtAmount += Kopecks::from((float) $claim->getCost());
             }
         }
 
-        $totalCost = Kopecks::round($totalCost);
-        $totalPaid = Kopecks::round($totalPaid);
-        $invoice->setCost(Kopecks::round($totalCost + $invoice->getRounding()));
-        $invoice->setPaid($totalPaid);
-        $invoice->setDebt(Kopecks::round($debtAmount));
+        $invoice->setCost(Kopecks::rubles($totalCost + Kopecks::from($invoice->getRounding())));
+        $invoice->setPaid(Kopecks::rubles($totalPaid));
+        $invoice->setDebt(Kopecks::rubles($debtAmount));
 
         $this->invoiceService->save($invoice);
     }

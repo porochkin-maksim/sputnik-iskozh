@@ -63,7 +63,7 @@
                                 <a
                                     :href="history.invoiceUrl"
                                     class="link-firm"
-                                >{{ formatMoney(history.claim.tariff) }}</a>
+                                >{{ formatMoney(history.claim.tariff, '₽', 6) }}</a>
                             </td>
                             <td class="text-center">
                                 <a
@@ -79,7 +79,7 @@
                             </td>
                         </template>
                         <template v-else>
-                            <td class="text-center">{{ formatMoney(history.claim.tariff) }}</td>
+                            <td class="text-center">{{ formatMoney(history.claim.tariff, '₽', 6) }}</td>
                             <td class="text-center">{{ formatMoney(history.claim.cost) }}</td>
                             <td class="text-center">{{ formatMoney(history.claim.paid) }}</td>
                         </template>

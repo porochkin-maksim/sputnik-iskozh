@@ -27,7 +27,7 @@
                         v-model="cost"
                         :errors="errors?.cost"
                         type="number"
-                        step="0.01"
+                        step="0.000001"
                         label="Стоимость"
                         :required="true"
                         @update:modelValue="clearError('cost')"
@@ -239,7 +239,7 @@ const saveAction = async () => {
         period_id  : periodId.value,
         period_from: periodFrom.value,
         period_to  : periodTo.value,
-        cost       : parseFloat(cost.value).toFixed(2),
+        cost       : cost.value,
         odata_operation   : odataSettings.value.operation || null,
         odata_basis_key   : odataSettings.value.basisKey || null,
         odata_contract_key: odataSettings.value.contractKey || null,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Public\Requests;
 
+use Core\Domains\Billing\BillingDecimal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Public\PublicConsentRequest;
 use Core\App\Billing\Payment\CreatePublicPaymentCommand;
@@ -39,7 +40,7 @@ class PaymentsController extends Controller
         $this->command->execute(
             $request->getIntOrNull('invoice'),
             $account,
-            $request->getFloat('cost'),
+            BillingDecimal::input($request->input('cost'), 'cost'),
             $text,
             $fullText,
             $files,

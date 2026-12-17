@@ -58,7 +58,7 @@ class SaveValidator
         if ($quantity === null) {
             $errors['quantity'][] = sprintf('Укажите «%s»', Claim::TITLE_QUANTITY);
         }
-        elseif ($quantity < 1) {
+        elseif ($quantity <= 0) {
             $errors['quantity'][] = sprintf('«%s» должно быть больше 0', Claim::TITLE_QUANTITY);
         }
 

@@ -36,7 +36,9 @@ readonly class InvoicesPageResource extends AbstractResource
 
     public function jsonSerialize(): array
     {
-        $formatMoney = static fn(mixed $amount): string => number_format((float) $amount, 2, ',', ' ') . ' ₽';
+        $formatMoney = static fn(mixed $amount, int $scale = 2): string => preg_replace(
+            '/(,\d{2}\d*?)0+$/', '$1', number_format((float) $amount, $scale, ',', ' '),
+        ) . ' ₽';
 
         $periodOptions = [];
         foreach ($this->periods as $p) {
@@ -54,7 +56,7 @@ readonly class InvoicesPageResource extends AbstractResource
                 $claims[] = [
                     'id'           => $claim->getId(),
                     'name'         => $claim->getName() ? : $claim->getService()?->getName() ? : $this->services?->getById($claim->getServiceId())?->getName(),
-                    'tariff'       => $formatMoney($claim->getTariff()),
+                    'tariff'       => $formatMoney($claim->getTariff(), 6),
                     'quantity'     => $claim->getQuantity(),
                     'cost'         => $formatMoney($claim->getCost()),
                     'paid'         => $formatMoney($claim->getPaid()),
@@ -74,7 +76,7 @@ readonly class InvoicesPageResource extends AbstractResource
             }
 
             $acquiringAmounts = [];
-            if ($this->acquiringAvailable && ! $invoice->getPaid() && ! $this->isViewingOther) {
+            if ($this->acquiringAvailable && $invoice->getDelta() > 0 && ! $invoice->getPaid() && ! $this->isViewingOther) {
                 if (($this->account->getFraction() ? : 1) !== 1) {
                     $amount = MoneyService::toFloat(
                         MoneyService::parse($invoice->getDelta())->multiply($this->account->getFraction() ? : 1),

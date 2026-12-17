@@ -44,11 +44,9 @@
             :services-select="servicesSelect"
             :show-dialog="showDialog"
             @clear-error="clearError"
-            @cost-changed="onCostChanged"
             @hidden="closeAction"
             @save="saveAction"
             @service-id-changed="onServiceIdChanged"
-            @tariff-changed="onTariffChanged"
         />
 
         <pay-all-dialog
@@ -156,9 +154,7 @@ const {
           hideDialog,
           loading,
           makeAction,
-          onCostChanged,
           onServiceIdChanged,
-          onTariffChanged,
           onUpdatedCount,
           reloadList,
           saveAction,

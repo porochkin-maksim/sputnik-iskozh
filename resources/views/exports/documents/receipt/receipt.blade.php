@@ -127,7 +127,7 @@ $blank = '_________';
             @foreach($claims as $claim)
                 <tr>
                     <td>{{ $claim->getName() ?: $claim->getService()?->getName() }}</td>
-                    <td class="text-end text-nowrap">{{ number_format($claim->getTariff(), 2) }}</td>
+                    <td class="text-end text-nowrap">{{ preg_replace('/(\.\d{2}\d*?)0+$/', '$1', number_format($claim->getTariff(), 6)) }}</td>
                     <td class="text-end text-nowrap">{{ $claim->getQuantity() !== null ? $claim->getQuantity() : '' }}</td>
                     <td class="text-end text-nowrap">{{ number_format($claim->getCost(), 2) }}</td>
                     <td class="text-end text-nowrap">{{ number_format($claim->getPaid(), 2) }}</td>

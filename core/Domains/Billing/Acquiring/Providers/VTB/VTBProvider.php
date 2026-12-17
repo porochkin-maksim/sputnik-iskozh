@@ -6,7 +6,7 @@ use App\Resources\RouteNames;
 use App\Services\VTB\Api;
 use App\Services\VTB\Enums\QrStatus;
 use App\Services\VTB\Exceptions\ErrorResponseException;
-use App\Services\Money\MoneyService;
+use Core\Domains\Billing\Kopecks;
 use Carbon\Carbon;
 use Core\Domains\Billing\Acquiring\AcquiringEntity;
 use Core\Domains\Billing\Acquiring\Contracts\ProviderInterface;
@@ -49,7 +49,7 @@ readonly class VTBProvider implements ProviderInterface
             if ( ! $registerDoResponse) {
                 $registerDoResponse = $this->api->registerDo(
                     $this->stringService->uuid(),
-                    (int) MoneyService::parse($acquiring->getAmount())->getAmount(),
+                    Kopecks::from($acquiring->getAmount()),
                     route(RouteNames::WEBHOOK_ACQURING_SUBMIT, [$acquiring->getId(), $this->makeHash($acquiring)]),
                     route(RouteNames::WEBHOOK_ACQURING_FAILED, [$acquiring->getId(), $this->makeHash($acquiring)]),
                 );
@@ -96,7 +96,7 @@ readonly class VTBProvider implements ProviderInterface
             if ( ! $registerDoResponse) {
                 $registerDoResponse = $this->api->registerDo(
                     $this->stringService->uuid(),
-                    (int) MoneyService::parse($acquiring->getAmount())->getAmount(),
+                    Kopecks::from($acquiring->getAmount()),
                     route(RouteNames::WEBHOOK_ACQURING_SUBMIT, [$acquiring->getId(), $this->makeHash($acquiring)]),
                     route(RouteNames::WEBHOOK_ACQURING_FAILED, [$acquiring->getId(), $this->makeHash($acquiring)]),
                 );
