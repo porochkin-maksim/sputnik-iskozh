@@ -2,7 +2,9 @@
 
 namespace App\Imports\Payments;
 
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Enums\Regexp;
+use Core\Exceptions\ValidationException;
 use Maatwebsite\Excel\Concerns\ToArray;
 use Maatwebsite\Excel\Concerns\WithCalculatedFormulas;
 
@@ -34,15 +36,33 @@ class Sheet implements ToArray, WithCalculatedFormulas
         return $this->sheetIndex;
     }
 
-    private function parseNumericValue(mixed $value): float
+    private function parseNumericValue(mixed $value, string $account): float
     {
-        if (is_numeric($value)) {
-            return (float) $value;
+        if ($value === null || $value === '') {
+            return 0.0;
         }
 
-        $clean = str_replace(',', '', (string) $value);
+        if (is_string($value)) {
+            $value = trim(str_replace(["\u{00A0}", "\u{202F}"], ' ', $value));
+            if (preg_match('/^[+-]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/D', $value)) {
+                $value = str_replace(',', '', $value);
+            } elseif (preg_match('/^[+-]?(?:\d+|\d{1,3}(?: \d{3})+)(?:[.,]\d{1,2})?$/D', $value)) {
+                $value = str_replace([' ', ','], ['', '.'], $value);
+            } else {
+                throw new ValidationException([], "Некорректная сумма для участка {$account}");
+            }
+        }
 
-        return is_numeric($clean) ? (float) $clean : 0;
+        if (!is_numeric($value)) {
+            throw new ValidationException([], "Некорректная сумма для участка {$account}");
+        }
+
+        $amount = Kopecks::round((float) $value);
+        if (abs($amount - (float) $value) > 0.0000001) {
+            throw new ValidationException([], "Сумма содержит доли копейки для участка {$account}");
+        }
+
+        return $amount;
     }
 
     public function array(array $array): void
@@ -70,9 +90,9 @@ class Sheet implements ToArray, WithCalculatedFormulas
                 continue;
             }
 
-            $accrued = $this->parseNumericValue($accrued);
-            $paid    = $this->parseNumericValue($paid);
-            $delta   = $this->parseNumericValue($delta);
+            $accrued = $this->parseNumericValue($accrued, $accountNumber);
+            $paid    = $this->parseNumericValue($paid, $accountNumber);
+            $delta   = $this->parseNumericValue($delta, $accountNumber);
 
             $processed[] = [
                 self::ACCOUNT_NUMBER => $accountNumber,

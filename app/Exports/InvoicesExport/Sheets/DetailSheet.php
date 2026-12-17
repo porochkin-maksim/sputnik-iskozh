@@ -26,7 +26,7 @@ class DetailSheet extends BaseExportSheet
         $sheet->fromArray([[
             'Участок', 'Период', 'Тип счёта', 'Услуга / Платёж',
             'Кол-во', 'Тариф', 'Стоимость', 'Оплачено', 'Долг',
-            'Дата платежа', 'Примечание',
+            'Дата платежа', 'Примечание', 'Округление наличных',
         ]], null, 'A1');
     }
 
@@ -61,17 +61,14 @@ class DetailSheet extends BaseExportSheet
         $account = $invoice->getAccount();
         $period  = $invoice->getPeriod();
         $type    = $invoice->getType();
-        $delta   = $invoice->getCost() !== null && $invoice->getPaid() !== null
-            ? $invoice->getCost() - $invoice->getPaid()
-            : null;
 
         $sheet->setCellValue([1, $this->row], $account?->getNumber());
         $sheet->setCellValue([2, $this->row], $period?->getName());
         $sheet->setCellValue([3, $this->row], $type?->name());
         $sheet->setCellValue([4, $this->row], 'Счёт #' . $invoice->getId());
-        $sheet->setCellValue([7, $this->row], $invoice->getCost());
+        $sheet->setCellValue([7, $this->row], $invoice->getPayable());
         $sheet->setCellValue([8, $this->row], $invoice->getPaid());
-        $sheet->setCellValue([9, $this->row], $delta);
+        $sheet->setCellValue([9, $this->row], $invoice->getDelta());
 
         $this->styleInvoiceRow($sheet);
     }
@@ -90,6 +87,7 @@ class DetailSheet extends BaseExportSheet
         $sheet->setCellValue([8, $this->row], $claim->getPaid());
         $sheet->setCellValue([9, $this->row], $delta);
 
+        $sheet->setCellValue([12, $this->row], $claim->getCashRounding());
         $this->row++;
     }
 
@@ -109,7 +107,7 @@ class DetailSheet extends BaseExportSheet
 
     private function styleInvoiceRow(Worksheet $sheet): void
     {
-        $style = $sheet->getStyle('A' . $this->row . ':K' . $this->row);
+        $style = $sheet->getStyle('A' . $this->row . ':L' . $this->row);
         $style->getFont()->setBold(true)->setSize(11);
         $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('D9E2F3');
         $style->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -119,7 +117,7 @@ class DetailSheet extends BaseExportSheet
 
     private function stylePaymentRow(Worksheet $sheet): void
     {
-        $style = $sheet->getStyle('A' . $this->row . ':K' . $this->row);
+        $style = $sheet->getStyle('A' . $this->row . ':L' . $this->row);
         $style->getFont()->setSize(10);
         $style->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('E8F5E9');
         $style->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
@@ -127,7 +125,7 @@ class DetailSheet extends BaseExportSheet
 
     private function applyStyles(Worksheet $sheet): void
     {
-        $lastColumn = 11;
+        $lastColumn = 12;
 
         $headerRange = 'A1:' . $this->colLetter($lastColumn) . '1';
         $sheet->getStyle($headerRange)->applyFromArray([
@@ -144,7 +142,7 @@ class DetailSheet extends BaseExportSheet
 
         $this->setColumnWidths($sheet, [
             1 => 15, 2 => 20, 3 => 15, 4 => 32, 5 => 8, 6 => 12,
-            7 => 12, 8 => 12, 9 => 12, 10 => 18, 11 => 30,
+            7 => 12, 8 => 12, 9 => 12, 10 => 18, 11 => 30, 12 => 24,
         ]);
 
         $sheet->freezePane('A2');

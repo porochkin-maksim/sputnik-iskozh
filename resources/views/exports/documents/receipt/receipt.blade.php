@@ -156,7 +156,7 @@ $blank = '_________';
             @endif
             <tr>
                 <th class="text-end" colspan="3">Итого</th>
-                <td class="text-end text-nowrap">{{ number_format($invoice->getCost(), 2) }}</td>
+                <td class="text-end text-nowrap">{{ number_format($invoice->getPayable(), 2) }}</td>
                 <td class="text-end text-nowrap">{{ number_format($invoice->getPaid(), 2) }}</td>
                 <td class="text-end text-nowrap">{{ number_format($invoice->getDelta(), 2) }}</td>
             </tr>

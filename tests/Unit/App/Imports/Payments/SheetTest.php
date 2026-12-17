@@ -9,6 +9,31 @@ use Tests\TestCase;
 
 class SheetTest extends TestCase
 {
+    public function test_decimal_and_thousands_separators(): void
+    {
+        $import = new PaymentsImport('D', 'E', 'F', 1);
+        $import->sheets()[0]->array([
+            [null, 1, null, '1 234,56', '1,14', '-0,01'],
+            [null, 2, null, "1\u{00A0}234,56", '1,234.56', 0.3 - 0.2],
+        ]);
+        [$first, $second] = $import->getSheetsData()[0];
+        $this->assertSame(1234.56, $first[Sheet::COST]);
+        $this->assertSame(1.14, $first[Sheet::PAID]);
+        $this->assertSame(-0.01, $first[Sheet::DEBT]);
+        $this->assertSame(1234.56, $second[Sheet::COST]);
+        $this->assertSame(1234.56, $second[Sheet::PAID]);
+        $this->assertSame(0.10, $second[Sheet::DEBT]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['1,2,3'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([1.001])]
+    public function test_invalid_amount_is_rejected(string|float $amount): void
+    {
+        $import = new PaymentsImport('D', 'E', 'F', 1);
+        $this->expectException(\Core\Exceptions\ValidationException::class);
+        $import->sheets()[0]->array([[null, 1, null, 10, $amount, 0]]);
+    }
+
     public function test_parses_real_file_with_thousands_separator(): void
     {
         $spreadsheet = IOFactory::load(__DIR__ . '/blank.xls');

@@ -30,6 +30,33 @@ class InvoiceImportServiceTest extends TestCase
         );
     }
 
+    public function test_difference_uses_unformatted_values_from_both_files(): void
+    {
+        $files = [];
+        $streams = [];
+        foreach ([1.14, 1.13] as $amount) {
+            $book = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $book->getActiveSheet();
+            $sheet->fromArray([[null, 1, null, $amount, '=D1', '=-D1']]);
+            if ($amount === 1.13) {
+                $sheet->insertNewRowBefore(1);
+                $sheet->fromArray([[null, 2, null, 10, 10, 0]]);
+            }
+            $sheet->getStyle('D1:F2')->getNumberFormat()->setFormatCode('#,##0');
+            $streams[] = $stream = tmpfile();
+            $path = stream_get_meta_data($stream)['uri'];
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save($path);
+            $files[] = new \Core\Domains\Shared\ValueObjects\UploadedFile('test.xlsx', $path, '', filesize($path), '');
+        }
+        $this->invoiceService->method('search')->willReturn(new \Core\Domains\Billing\Invoice\InvoiceSearchResponse());
+        $period = (new \Core\Domains\Billing\Period\PeriodEntity())->setId(1);
+        $result = $this->service->parseFile($files[0], $files[1], $period, 'D', 'E', 'F');
+        $item = $result[0]['items'][0]->jsonSerialize();
+        $this->assertSame(0.01, $item['cost']);
+        $this->assertSame(0.01, $item['paid']);
+        $this->assertSame(-0.01, $item['debt']);
+    }
+
     public function test_save_payments_throws_when_lock_unavailable(): void
     {
         $this->lockService->method('acquire')

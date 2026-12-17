@@ -108,6 +108,79 @@ class AllocationFlowTest extends FeatureTestCase
         $this->artisan('billing:reconcile')->assertSuccessful();
     }
 
+    public static function cashRoundingCases(): array
+    {
+        return [
+            'вниз' => [1049, 10, '-0.49'],
+            'вверх' => [1050, 11, '0.50'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('cashRoundingCases')]
+    public function test_cash_rounding_in_receipt_export_and_year_close(int $original, int $cash, string $adjustment): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->makeInvoice();
+        $this->makeClaim($invoice, Kopecks::rubles($original));
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id, false);
+        app(\Core\App\Billing\Payment\TreasuryPaymentCommand::class)
+            ->execute($this->account->id, $cash, [], $user->id, $invoice->id, $original);
+
+        $this->assertSettledDocuments($invoice, $original, $cash, $adjustment);
+
+        app(\Core\App\Billing\Period\ClosePeriodCommand::class)->execute($invoice->period_id, $user->id);
+        $this->assertTrue(Period::findOrFail($invoice->period_id)->is_closed);
+        $this->assertDatabaseCount('claims', 1);
+        $this->assertSame(0.0, $this->balance());
+    }
+
+    public function test_legacy_rounding_in_receipt_and_export(): void
+    {
+        $invoice = $this->makeInvoice();
+        $this->makeClaim($invoice, 10.50, paid: 10.50);
+        $invoice->update(['cost' => 11, 'rounding' => 0.50, 'paid' => 10.50]);
+        $this->assertSettledDocuments($invoice, 1050, 10.50, null);
+    }
+
+    private function assertSettledDocuments(Invoice $invoice, int $original, float $cash, ?string $adjustment): void
+    {
+        $entity = app(\Core\Domains\Billing\Invoice\InvoiceService::class)->getById($invoice->id);
+        $entity->setClaims(app(\Core\Domains\Billing\Claim\ClaimService::class)->getByInvoiceIdSorted($invoice->id));
+        $html = view('exports.documents.receipt.receipt', [
+            'invoice'       => $entity,
+            'sntAccounting' => new \Core\Domains\Option\Models\DataDTO\SntAccounting(),
+            'chairmanInfo'  => new \Core\Domains\Option\Models\DataDTO\ChairmanInfo(),
+        ])->render();
+        $receipt = preg_replace('/\s+/', ' ', strip_tags($html));
+        if ($adjustment !== null) {
+            $this->assertStringContainsString("Округление наличных {$adjustment}", $receipt);
+        } else {
+            $this->assertStringNotContainsString('Округление наличных', $receipt);
+        }
+        $total = number_format($cash, 2);
+        $this->assertStringContainsString("Итого {$total} {$total} 0.00", $receipt);
+        $this->assertStringContainsString('Итого к оплате: 0.00', $receipt);
+
+        $export = new \App\Exports\InvoicesExport\InvoicesExport(
+            new \Core\Domains\Billing\Invoice\InvoiceCollection([$entity]),
+        );
+        $file = tmpfile();
+        fwrite($file, \Maatwebsite\Excel\Facades\Excel::raw($export, 'Xlsx'));
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load(stream_get_meta_data($file)['uri']);
+        fclose($file);
+        $this->assertEquals($cash, $book->getSheet(0)->getCell('D4')->getValue());
+        $this->assertEquals($cash, $book->getSheet(1)->getCell('E2')->getValue());
+        $this->assertEquals($cash, $book->getSheet(2)->getCell('H2')->getValue());
+        $this->assertEquals(Kopecks::rubles($original), $book->getSheet(3)->getCell('H2')->getValue());
+        $this->assertEquals($cash, $book->getSheet(3)->getCell('I2')->getValue());
+        $this->assertEquals((float) $adjustment, $book->getSheet(2)->getCell('L3')->getValue());
+        $this->assertEquals((float) $adjustment, $book->getSheet(3)->getCell('K2')->getValue());
+        foreach (['F4', 'G2', 'I2', 'J2'] as $index => $cell) {
+            $value = $book->getSheet($index)->getCell($cell)->getValue();
+            $this->assertTrue($value === 0 || $value === 0.0, "Ожидался числовой ноль в {$cell}");
+        }
+    }
+
     public function test_cash_rounding_and_cancellation(): void
     {
         $user = $this->createAdminUser();
@@ -267,7 +340,9 @@ class AllocationFlowTest extends FeatureTestCase
         $this->artisan('billing:reconcile')->assertSuccessful();
     }
 
-    public function test_two_transfers_preserve_exact_debt(): void
+    #[\PHPUnit\Framework\Attributes\TestWith([199.0, 101.0])]
+    #[\PHPUnit\Framework\Attributes\TestWith([299.99, 0.01])]
+    public function test_two_transfers_preserve_exact_debt(float $paid, float $expectedDebt): void
     {
         $first = $this->makeInvoice();
         $second = $this->makeInvoice(Carbon::parse('2027-01-01'));
@@ -277,15 +352,15 @@ class AllocationFlowTest extends FeatureTestCase
             Service::factory()->create(['period_id' => $invoice->period_id, 'type' => ServiceTypeEnum::DEBT->value]);
         }
         $claim = $this->makeClaim($first, 300.0);
-        $this->makePayment(199.0);
-        app(AllocateCommand::class)->execute($claim->id, 199.0);
+        $this->makePayment($paid);
+        app(AllocateCommand::class)->execute($claim->id, $paid);
         $user = \App\Models\User::factory()->create();
         foreach ([$first, $second] as $invoice) {
             app(\Core\App\Billing\Period\ClosePeriodCommand::class)->execute($invoice->period_id, $user->id);
         }
         app(RecalcClaimsPaidCommand::class)->execute($third->id);
         $debt = Claim::query()->where('invoice_id', $third->id)->sole();
-        $this->assertSame(101.0, (float) $debt->cost);
+        $this->assertSame($expectedDebt, (float) $debt->cost);
         $this->assertSame($claim->service_id, $debt->original_service_id);
     }
 

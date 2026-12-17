@@ -13,7 +13,7 @@ class ClaimsSheet extends BaseExportSheet
     {
         $headers = [
             'Участок', 'Период', 'Тип счёта', '№ счёта',
-            'Услуга', 'Кол-во', 'Тариф', 'Стоимость', 'Оплачено', 'Долг',
+            'Услуга', 'Кол-во', 'Тариф', 'Стоимость', 'Оплачено', 'Долг', 'Округление наличных',
         ];
         $rows = [$headers];
 
@@ -45,18 +45,19 @@ class ClaimsSheet extends BaseExportSheet
                     $claim->getCost(),
                     $claim->getPaid(),
                     $delta,
+                    $claim->getCashRounding(),
                 ];
             }
         }
 
-        $sheet->fromArray($rows, null, 'A1');
+        $sheet->fromArray($rows, null, 'A1', true);
 
         $this->applyStyles($sheet);
     }
 
     private function applyStyles(Worksheet $sheet): void
     {
-        $lastColumn = 10;
+        $lastColumn = 11;
         $lastRow    = $sheet->getHighestRow();
 
         $headerRange = 'A1:' . $this->colLetter($lastColumn) . '1';
@@ -81,7 +82,7 @@ class ClaimsSheet extends BaseExportSheet
 
         $this->setColumnWidths($sheet, [
             1 => 15, 2 => 20, 3 => 15, 4 => 10, 5 => 30,
-            6 => 8, 7 => 12, 8 => 12, 9 => 12, 10 => 12,
+            6 => 8, 7 => 12, 8 => 12, 9 => 12, 10 => 12, 11 => 24,
         ]);
 
         $sheet->freezePane('A2');

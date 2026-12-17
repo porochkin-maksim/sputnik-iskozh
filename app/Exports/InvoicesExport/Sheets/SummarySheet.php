@@ -2,6 +2,7 @@
 
 namespace App\Exports\InvoicesExport\Sheets;
 
+use Core\Domains\Billing\Kopecks;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -9,7 +10,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class SummarySheet extends BaseExportSheet
 {
-    /** @var array<string, array<string, array{cost:float, paid:float, count:int}>> */
+    /** @var array<string, array<string, array{cost:int, paid:int, count:int}>> */
     private array $groups = [];
 
     private int $row = 1;
@@ -27,8 +28,8 @@ class SummarySheet extends BaseExportSheet
         foreach ($this->invoices as $invoice) {
             $periodName = $invoice->getPeriod()?->getName() ?? 'Без периода';
             $typeName   = $invoice->getType()?->name() ?? 'Без типа';
-            $cost       = $invoice->getCost() ?? 0;
-            $paid       = $invoice->getPaid() ?? 0;
+            $cost       = Kopecks::from($invoice->getPayable());
+            $paid       = Kopecks::from($invoice->getPaid());
 
             if ( ! isset($this->groups[$periodName])) {
                 $this->groups[$periodName] = [];
@@ -67,10 +68,10 @@ class SummarySheet extends BaseExportSheet
                 $this->row++;
                 $sheet->setCellValue([2, $this->row], $typeName);
                 $sheet->setCellValue([3, $this->row], $data['count']);
-                $sheet->setCellValue([4, $this->row], $data['cost']);
-                $sheet->setCellValue([5, $this->row], $data['paid']);
-                $sheet->setCellValue([6, $this->row], $debt);
-                $sheet->setCellValue([7, $this->row], $overpay);
+                $sheet->setCellValue([4, $this->row], Kopecks::rubles($data['cost']));
+                $sheet->setCellValue([5, $this->row], Kopecks::rubles($data['paid']));
+                $sheet->setCellValue([6, $this->row], Kopecks::rubles($debt));
+                $sheet->setCellValue([7, $this->row], Kopecks::rubles($overpay));
 
                 $periodTotal['cost']  += $data['cost'];
                 $periodTotal['paid']  += $data['paid'];
@@ -95,10 +96,10 @@ class SummarySheet extends BaseExportSheet
             $sheet->setCellValue([1, $this->row], '');
             $sheet->setCellValue([2, $this->row], 'Итого по периоду');
             $sheet->setCellValue([3, $this->row], $periodTotal['count']);
-            $sheet->setCellValue([4, $this->row], $periodTotal['cost']);
-            $sheet->setCellValue([5, $this->row], $periodTotal['paid']);
-            $sheet->setCellValue([6, $this->row], $debt);
-            $sheet->setCellValue([7, $this->row], $overpay);
+            $sheet->setCellValue([4, $this->row], Kopecks::rubles($periodTotal['cost']));
+            $sheet->setCellValue([5, $this->row], Kopecks::rubles($periodTotal['paid']));
+            $sheet->setCellValue([6, $this->row], Kopecks::rubles($debt));
+            $sheet->setCellValue([7, $this->row], Kopecks::rubles($overpay));
 
             $this->stylePeriodTotal($sheet);
 
@@ -112,10 +113,10 @@ class SummarySheet extends BaseExportSheet
         $sheet->setCellValue([1, $this->row], '');
         $sheet->setCellValue([2, $this->row], 'ОБЩИЙ ИТОГ');
         $sheet->setCellValue([3, $this->row], $grandTotal['count']);
-        $sheet->setCellValue([4, $this->row], $grandTotal['cost']);
-        $sheet->setCellValue([5, $this->row], $grandTotal['paid']);
-        $sheet->setCellValue([6, $this->row], $grandDebt);
-        $sheet->setCellValue([7, $this->row], $grandOverpay);
+        $sheet->setCellValue([4, $this->row], Kopecks::rubles($grandTotal['cost']));
+        $sheet->setCellValue([5, $this->row], Kopecks::rubles($grandTotal['paid']));
+        $sheet->setCellValue([6, $this->row], Kopecks::rubles($grandDebt));
+        $sheet->setCellValue([7, $this->row], Kopecks::rubles($grandOverpay));
 
         $this->styleGrandTotal($sheet);
     }

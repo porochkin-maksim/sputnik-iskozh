@@ -3,6 +3,7 @@
 namespace Core\App\Billing\Invoice;
 
 use App\Resources\RouteNames;
+use Core\Domains\Billing\Kopecks;
 use JsonSerializable;
 
 readonly class InvoiceImportItem implements JsonSerializable
@@ -68,9 +69,9 @@ readonly class InvoiceImportItem implements JsonSerializable
             self::COST           => (float) $this->cost,
             self::PAID           => (float) $this->paid,
             self::DEBT           => (float) $this->debt,
-            'changeInCost'       => (float) $this->invoiceMain !== (float) $this->cost && (float) $this->invoiceCost !== (float) $this->cost,
-            'changeInPaid'       => (float) $this->invoicePaid !== (float) $this->paid,
-            'changeInDelta'      => (float) $this->invoiceDebt !== (float) $this->debt,
+            'changeInCost'       => Kopecks::from((float) $this->invoiceMain) !== Kopecks::from((float) $this->cost) && Kopecks::from((float) $this->invoiceCost) !== Kopecks::from((float) $this->cost),
+            'changeInPaid'       => Kopecks::from((float) $this->invoicePaid) !== Kopecks::from((float) $this->paid),
+            'changeInDelta'      => Kopecks::from((float) $this->invoiceDebt) !== Kopecks::from((float) $this->debt),
         ];
     }
 }

@@ -18,11 +18,6 @@ class InvoicesSheet extends BaseExportSheet
         $rows = [$headers];
 
         foreach ($this->invoices as $invoice) {
-            $cost = $invoice->getCost() ?? 0;
-            $paid = $invoice->getPaid() ?? 0;
-            $delta = $cost - $paid;
-            $displayCost = $cost;
-            $displayDebt = $delta;
             $type = $invoice->getType();
             $name = $invoice->getName();
             $displayName = $name ? $type?->name() . ' / ' . $name : ($type?->name() ?? '');
@@ -32,13 +27,13 @@ class InvoicesSheet extends BaseExportSheet
                 $displayName,
                 $invoice->getPeriod()?->getName(),
                 $invoice->getAccount()?->getNumber(),
-                $displayCost,
-                $paid,
-                $displayDebt,
+                $invoice->getPayable(),
+                $invoice->getPaid(),
+                $invoice->getDelta(),
             ];
         }
 
-        $sheet->fromArray($rows, null, 'A1');
+        $sheet->fromArray($rows, null, 'A1', true);
 
         $this->applyStyles($sheet);
     }
