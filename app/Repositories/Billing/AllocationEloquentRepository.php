@@ -14,6 +14,7 @@ use Core\Domains\Billing\Allocation\AllocationSearchResponse;
 use Core\Repositories\RepositoryConfig;
 use Core\Repositories\SearcherInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class AllocationEloquentRepository implements AllocationRepositoryInterface
 {
@@ -56,20 +57,44 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
     public function create(AllocationEntity $allocation): AllocationEntity
     {
-        if ($allocation->getId() !== null) {
-            throw new \LogicException('Списание уже сохранено и не может быть изменено');
+        return $this->insertForClaim([$allocation]);
+    }
+
+    public function createForClaim(array $allocations): void
+    {
+        $this->insertForClaim($allocations);
+    }
+
+    /** @param non-empty-list<AllocationEntity> $allocations */
+    private function insertForClaim(array $allocations): AllocationEntity
+    {
+        $first = $allocations[0] ?? throw new \LogicException('Не указаны списания');
+        foreach ($allocations as $allocation) {
+            if ($allocation->getId() !== null) {
+                throw new \LogicException('Списание уже сохранено и не может быть изменено');
+            }
+            if ($allocation->getClaimId() !== $first->getClaimId()
+                || $allocation->getAccountId() !== $first->getAccountId()
+                || $allocation->getServiceId() !== $first->getServiceId()) {
+                throw new \LogicException('Списания должны относиться к одному начислению и услуге');
+            }
         }
 
-        /** @var Allocation $model */
-        $model = $this->mapper->makeRepositoryDataFromEntity($allocation, null);
         BillingLedger::assertReady();
-        \Illuminate\Support\Facades\DB::transaction(static function () use ($model, $allocation): void {
-            BillingWriteLock::claim($allocation->getClaimId(), accountId: $allocation->getAccountId());
-            $model->save();
-            BillingLedger::allocation($model, false, $allocation->getReason(), $allocation->getGroupId());
-        });
 
-        return $this->mapper->makeEntityFromRepositoryData($model);
+        return DB::transaction(function () use ($first, $allocations): AllocationEntity {
+            $claim = BillingWriteLock::claim($first->getClaimId(), accountId: $first->getAccountId());
+            $analytics = BillingLedger::allocationAnalytics($claim, $first->getServiceId());
+            foreach ($allocations as $allocation) {
+                /** @var Allocation $model */
+                $model = $this->mapper->makeRepositoryDataFromEntity($allocation, null);
+                $model->save();
+                BillingLedger::allocation($model, false, $allocation->getReason(), $allocation->getGroupId(), $analytics);
+                $result ??= $this->mapper->makeEntityFromRepositoryData($model);
+            }
+
+            return $result;
+        });
     }
 
     public function markReversed(AllocationEntity $allocation): AllocationEntity
@@ -79,7 +104,7 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
         }
 
         BillingLedger::assertReady();
-        \Illuminate\Support\Facades\DB::transaction(static function () use ($allocation): void {
+        DB::transaction(static function () use ($allocation): void {
             BillingWriteLock::claim($allocation->getClaimId(), accountId: $allocation->getAccountId());
             $updated = Allocation::query()
                 ->where('claim_id', $allocation->getClaimId())

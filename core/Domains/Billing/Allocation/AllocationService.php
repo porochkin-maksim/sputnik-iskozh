@@ -66,9 +66,13 @@ readonly class AllocationService
 
         $pool ??= $this->prepareFifo($payments);
         $allocated = 0;
+        $batch = [];
         foreach ($pool as $id => [$payment, $free]) {
             $take = min($amount - $allocated, $free);
-            $this->store($payment, $claim, Kopecks::rubles($take), $userId);
+            if (isset($batch[$payment->getId()])) {
+                throw new ValidationException([], 'Повторное поступление в очереди списаний');
+            }
+            $batch[$payment->getId()] = $this->prepareAllocation($payment, $claim, Kopecks::rubles($take), $userId, $allocated);
             $allocated += $take;
             if ($free === $take) {
                 unset($pool[$id]);
@@ -81,6 +85,7 @@ readonly class AllocationService
         }
 
         if ($allocated > 0) {
+            $this->allocationRepository->createForClaim(array_values($batch));
             $this->syncPaid($claim);
         }
 
@@ -133,6 +138,22 @@ readonly class AllocationService
         ?AllocationEntity $correction = null,
     ): AllocationEntity
     {
+        $allocation = $this->prepareAllocation($payment, $claim, $amount, $userId, 0);
+        if ($correction?->getGroupId() && $correction->getReason()) {
+            $allocation->withCorrection($correction->getReason(), $correction->getGroupId());
+        }
+
+        return $this->allocationRepository->create($allocation);
+    }
+
+    private function prepareAllocation(
+        PaymentEntity $payment,
+        ClaimEntity   $claim,
+        float         $amount,
+        ?int          $userId,
+        int           $pendingKopecks,
+    ): AllocationEntity
+    {
         $amount = self::money($amount);
         if ($amount <= 0) {
             throw new ValidationException([], 'Сумма списания должна быть положительной');
@@ -175,7 +196,7 @@ readonly class AllocationService
 
         $claimRemaining = self::money((float) $claim->getPayable() - $this->allocationRepository->getActiveAllocatedSumByClaimId($claim->getId()));
 
-        if ($amount > $claimRemaining) {
+        if (Kopecks::from($amount) + $pendingKopecks > Kopecks::from($claimRemaining)) {
             throw new ValidationException([], 'Сумма списания превышает остаток по начислению');
         }
 
@@ -188,11 +209,7 @@ readonly class AllocationService
             ->setServiceId($serviceId)
             ->setCreatedBy($userId);
 
-        if ($correction?->getGroupId() && $correction->getReason()) {
-            $allocation->withCorrection($correction->getReason(), $correction->getGroupId());
-        }
-
-        return $this->allocationRepository->create($allocation);
+        return $allocation;
     }
 
     /**

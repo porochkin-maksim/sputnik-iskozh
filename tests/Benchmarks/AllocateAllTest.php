@@ -55,6 +55,14 @@ final class AllocateAllTest extends TestCase
 
                 $this->assertSame($payments->modelKeys(), Allocation::query()->where('account_id', $account->id)
                     ->orderBy('id')->pluck('payment_id')->all());
+                $events = DB::table('billing_events')->where('claim_id', $claim->id)->where('kind', 'allocation')
+                    ->orderBy('allocation_id')->get();
+                $this->assertSame($payments->slice(1000)->values()->modelKeys(), $events->pluck('payment_id')->all());
+                $this->assertSame(Allocation::query()->whereIn('payment_id', $events->pluck('payment_id'))
+                    ->orderBy('id')->pluck('id')->all(), $events->pluck('allocation_id')->all());
+                $this->assertSame((float) $count, (float) $events->sum('amount'));
+                $this->assertSame(1, $events->pluck('analytics')->unique()->count());
+                $this->assertSame($invoice->id, json_decode($events->first()->analytics, true)['display']['invoice_id']);
                 $this->assertSame((float) (1000 + $count), (float) $claim->refresh()->paid);
                 $this->assertSame(0.0, app(BalanceService::class)->getBalance($account->id));
             }

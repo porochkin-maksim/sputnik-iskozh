@@ -11,6 +11,9 @@ interface AllocationRepositoryInterface
     /** Только вставка новой записи: списание неизменяемо. */
     public function create(AllocationEntity $allocation): AllocationEntity;
 
+    /** @param non-empty-list<AllocationEntity> $allocations */
+    public function createForClaim(array $allocations): void;
+
     /** Фиксирует сторно (reversed_at/reversed_by) один раз; остальные поля не меняются. */
     public function markReversed(AllocationEntity $allocation): AllocationEntity;
 

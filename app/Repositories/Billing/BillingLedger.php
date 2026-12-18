@@ -41,10 +41,28 @@ final class BillingLedger
         ]);
     }
 
-    public static function allocation(Allocation $row, bool $opening = false, ?string $reason = null, ?string $group = null): void
+    public static function allocationAnalytics(?Claim $claim, int $serviceId): string
     {
-        $service = Service::query()->find($row->service_id);
-        $claim   = Claim::query()->find($row->claim_id);
+        $service = Service::query()->find($serviceId);
+
+        return json_encode(self::snapshot() + ($service?->only(['type', 'odata_operation', 'odata_basis_key',
+            'odata_contract_key', 'odata_article_key']) ?? []) + [
+            'display' => [
+                'invoice_id' => $claim?->invoice_id,
+                'claim'      => $claim?->name,
+                'service'    => $service?->name,
+            ],
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    public static function allocation(
+        Allocation $row,
+        bool $opening = false,
+        ?string $reason = null,
+        ?string $group = null,
+        ?string $analytics = null,
+    ): void
+    {
         DB::table('billing_events')->insert([
             'event_key' => 'allocation:' . $row->id,
             'kind' => $opening ? 'opening_allocation' : 'allocation',
@@ -58,14 +76,7 @@ final class BillingLedger
             'reason' => $reason,
             'group_id' => $group,
             'accounting_date' => $row->created_at?->toDateString(),
-            'analytics' => json_encode(self::snapshot() + ($service?->only(['type', 'odata_operation', 'odata_basis_key',
-                'odata_contract_key', 'odata_article_key']) ?? []) + [
-                'display' => [
-                    'invoice_id' => $claim?->invoice_id,
-                    'claim'      => $claim?->name,
-                    'service'    => $service?->name,
-                ],
-            ], JSON_THROW_ON_ERROR),
+            'analytics' => $analytics ?? self::allocationAnalytics(Claim::query()->find($row->claim_id), $row->service_id),
         ]);
     }
 
