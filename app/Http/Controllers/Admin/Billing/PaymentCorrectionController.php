@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Core\App\Billing\Allocation\ReallocateCommand;
 use Core\App\Billing\Allocation\ReverseAllocationCommand;
 use Core\App\Billing\Payment\RecordPaymentDebitCommand;
+use Core\App\Billing\Payment\ReissuePaymentCommand;
 use Core\Domains\Access\PermissionEnum;
 use Core\Domains\Billing\Kopecks;
 use Illuminate\Http\JsonResponse;
@@ -20,13 +21,16 @@ class PaymentCorrectionController extends Controller
         ReallocateCommand $reallocate,
         ReverseAllocationCommand $reverse,
         RecordPaymentDebitCommand $debit,
+        ReissuePaymentCommand $reissue,
     ): JsonResponse
     {
         $access = lc::roleDecorator();
         abort_unless($access->can(PermissionEnum::PAYMENTS_EDIT) && $access->can(PermissionEnum::PAYMENTS_VIEW), 403);
 
         $data = $request->validate([
-            'kind'         => ['required', 'in:reallocate,reversal,refund,cancellation'],
+            'kind'         => ['required', 'in:reallocate,reversal,refund,cancellation,reissue'],
+            'invoiceId'    => ['required_if:kind,reissue', 'integer', 'min:1'],
+            'number'       => ['required_if:kind,reissue', 'string', 'max:255'],
             'allocationId' => ['required_if:kind,reallocate,reversal', 'integer', 'min:1'],
             'targetId'     => ['required_if:kind,reallocate', 'integer', 'min:1'],
             'reason'       => ['required', 'string', 'max:255'],
@@ -36,6 +40,7 @@ class PaymentCorrectionController extends Controller
         ]);
         $actor = lc::user()->getId();
         match ($data['kind']) {
+            'reissue' => $reissue->execute($paymentId, (int) $data['invoiceId'], $data['number'], $data['reason'], $actor),
             'reallocate' => $reallocate->execute((int) $data['allocationId'], (int) $data['targetId'], $data['reason'], $actor, $paymentId),
             'reversal' => $reverse->execute((int) $data['allocationId'], $actor, $paymentId, $data['reason']),
             default => $debit->execute(

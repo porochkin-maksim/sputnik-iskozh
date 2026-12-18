@@ -3,9 +3,12 @@
 namespace App\Repositories\Billing;
 
 use App\Models\Account\Account;
+use App\Models\Billing\Invoice;
 use App\Models\Billing\Payment;
+use App\Repositories\Shared\Cache\CacheLocator;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
+use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Core\Domains\Billing\Payment\PaymentCollection;
 use Core\Domains\Billing\Payment\PaymentEntity;
 use Core\Domains\Billing\Payment\PaymentRepositoryInterface;
@@ -174,6 +177,12 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
         if (!$receipt) {
             throw new ValidationException([], 'Не найдено исходное поступление');
         }
+        if ($kind === 'cancellation') {
+            $invoiceId = Payment::query()->whereKey($paymentId)->value('invoice_id');
+            if ($invoiceId) {
+                BillingWriteLock::invoice($invoiceId, $receipt->account_id);
+            }
+        }
         $key = $kind . ':' . hash('sha256', $reference);
         if (DB::table('billing_events')->where('event_key', $key)->lockForUpdate()->exists()) {
             throw new ValidationException([], 'Документ корректировки уже зарегистрирован');
@@ -191,6 +200,55 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
             'analytics' => json_encode(['reference' => $reference, 'receipt' => json_decode($receipt->analytics, true)], JSON_THROW_ON_ERROR),
         ]);
         \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+    }
+
+    public function reissue(int $id, int $invoiceId, string $number, string $reason, int $actor): int
+    {
+        return DB::transaction(static function () use ($id, $invoiceId, $number, $reason, $actor): int {
+            $accounts = Account::query()
+                ->where('id', Payment::query()->select('account_id')->whereKey($id))
+                ->orWhere('id', Invoice::query()->select('account_id')->whereKey($invoiceId))
+                ->orderBy('id')->lockForUpdate()->get();
+            BillingLedger::assertReady();
+            $from = Payment::query()->whereKey($id)->value('account_id');
+            $to = Invoice::query()->whereKey($invoiceId)->value('account_id');
+            if ($from === $to || !$accounts->find($from) || $accounts->find($to)?->number !== $number) {
+                throw new ValidationException([], 'Проверьте номер другого участка и принадлежность счёта');
+            }
+            $original = Payment::query()->lockForUpdate()->find($id);
+            $key = 'reissue:' . $id;
+            if (!$original?->verified || $original->is_locked || $original->account_id !== $from
+                || Payment::query()->where('source_key', $key)->lockForUpdate()->exists()
+                || !DB::table('billing_events')->where('payment_id', $id)->where('kind', 'cancellation')
+                    ->where('amount', -$original->cost)->lockForUpdate()->exists()) {
+                throw new ValidationException([], 'Требуется полностью отменённое поступление без замены');
+            }
+            if ($original->invoice_id) {
+                BillingWriteLock::invoice($original->invoice_id, $from);
+            }
+            $invoice = BillingWriteLock::invoice($invoiceId, $to);
+            if ((int) $invoice->type === InvoiceTypeEnum::OUTCOME->value) {
+                throw new ValidationException([], 'Выберите счёт для поступления');
+            }
+            $payment = Payment::make([
+                'invoice_id' => $invoiceId,
+                'account_id' => $to,
+                'cost' => $original->getRawOriginal('cost'),
+                'verified' => true,
+                'moderated' => true,
+                'paid_at' => now()->toDateString(),
+                'name' => 'Исправление поступления №' . $id,
+                'data' => [
+                    'channel' => 'reissue', 'actor_id' => $actor, 'original_payment_id' => $id, 'source_key' => $key,
+                ],
+            ]);
+            $payment->source_key = $key;
+            $payment->save();
+            BillingLedger::receipt($payment, reason: $reason);
+            CacheLocator::LocalCache()->dropAll();
+
+            return $to;
+        });
     }
 
     public function deleteById(?int $id): bool

@@ -65,6 +65,8 @@ final class PaymentHistoryRepository implements PaymentHistoryRepositoryInterfac
                         && !$event->claim_locked && !$event->invoice_locked && !$event->is_closed,
                 ];
             }
+            $cancelled = $events->contains('kind', 'cancellation');
+            $replacement = $cancelled ? DB::table('payments')->where('source_key', 'reissue:' . $paymentId)->value('id') : null;
             $cost = Kopecks::from((float) $payment->cost);
             $verified = (bool) $payment->verified;
             $targets = $includeTargets && $verified && $payment->account_id && $allocated > 0
@@ -73,6 +75,9 @@ final class PaymentHistoryRepository implements PaymentHistoryRepositoryInterfac
 
             return [
                 'source' => $data['channel'] ?? null,
+                'originalPaymentId' => $data['original_payment_id'] ?? null,
+                'replacementId' => $replacement,
+                'canReissue' => $includeTargets && $verified && !$payment->is_locked && $cancelled && !$replacement,
                 'cost' => $cost,
                 'allocated' => $allocated,
                 'debited' => $debited,

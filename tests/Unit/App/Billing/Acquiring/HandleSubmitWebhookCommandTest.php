@@ -119,6 +119,16 @@ class HandleSubmitWebhookCommandTest extends TestCase
         $this->assertTrue($result);
     }
 
+    public function test_replay_keeps_the_original_payment_without_rechecking_the_provider(): void
+    {
+        $paid = new AcquiringEntity()->setId(1)->setStatus(StatusEnum::PAID)->setPaymentId(99);
+        $this->acquiringService->method('getById')->willReturn($paid);
+        $this->providerGateway->method('makeHash')->willReturn('hash');
+        $this->providerGateway->expects($this->never())->method('isPaid');
+        $this->paymentService->expects($this->never())->method('save');
+        $this->assertTrue($this->command->execute(1, 'hash'));
+    }
+
     public function test_parallel_callback_observes_first_receipt_after_lock(): void
     {
         $pending = (new AcquiringEntity())->setId(1)->setStatus(StatusEnum::PROCESS)->setAmount(100.0);

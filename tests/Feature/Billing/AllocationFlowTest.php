@@ -27,6 +27,11 @@ use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Service\ServiceTypeEnum;
 use Core\Domains\User\UserIdEnum;
 use Core\Exceptions\ValidationException;
+use Core\App\Billing\Payment\SaveImportPaymentsCommand;
+use Core\App\Billing\Payment\SaveImportPaymentsInput;
+use Core\Domains\Billing\Events\ImportPaymentData;
+use Core\Domains\Billing\Payment\PaymentExportStatusEnum;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\FeatureTestCase;
 use Tests\Feature\WithAdminAccess;
 
@@ -353,6 +358,73 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(0.0, (float) $zero->refresh()->cost);
         $this->assertSame(1.12, $this->paidOf($first));
         $this->assertSame(0.01, $this->paidOf($last));
+    }
+
+    public function test_cancelled_bank_receipt_can_be_reissued_once_on_another_account(): void
+    {
+        if (!User::query()->find(UserIdEnum::OWNER)) {
+            User::factory()->create(['id' => UserIdEnum::OWNER]);
+        }
+        $admin = $this->createAdminUser();
+        $this->grantPermission($admin, PermissionEnum::ADMIN_ACCESS);
+        $this->grantPermission($admin, PermissionEnum::PAYMENTS_EDIT);
+        $source = $this->makeInvoice();
+        $input = new SaveImportPaymentsInput([
+            new ImportPaymentData($source->id, 70.01, $this->account->id, 'Банк', 'bank', '001', '42', '2026-01-03'),
+        ]);
+        $import = app(SaveImportPaymentsCommand::class);
+        $import->execute($input);
+        $original = Payment::query()->sole();
+        $document = [
+            'payment_id' => $original->id, 'direction' => 'income', 'basis' => 'bank', 'cost' => 70.01,
+            'odata_status' => PaymentExportStatusEnum::EXPORTED->value, 'odata_ref_key' => 'export-42',
+        ];
+        DB::table('payment_odata_documents')->insert($document);
+        $this->account = Account::factory()->create();
+        $target = $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $claim = $this->makeClaim($target, 70.0, ServiceTypeEnum::DEBT);
+        $url = route(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION, $original->id);
+        $data = [
+            'kind' => 'reissue', 'invoiceId' => $target->id, 'number' => $this->account->number,
+            'reason' => 'Ошибочный участок',
+        ];
+        $this->actingAs($admin);
+        \lc::reset();
+        $this->postJson($url, $data)->assertUnprocessable();
+        $cancel = [
+            'kind' => 'cancellation', 'amount' => 7001, 'expectedFree' => 7001,
+            'reason' => 'Ошибочный участок', 'reference' => 'cancel-42',
+        ];
+        Period::query()->whereKey($source->period_id)->update(['is_closed' => true]);
+        $this->postJson($url, $cancel)->assertUnprocessable();
+        Period::query()->whereKey($source->period_id)->update(['is_closed' => false]);
+        $this->postJson($url, $cancel)->assertOk();
+        $this->postJson($url, ['number' => 'wrong'] + $data)->assertUnprocessable();
+        foreach ([$source, $target] as $invoice) {
+            Period::query()->whereKey($invoice->period_id)->update(['is_closed' => true]);
+            $this->postJson($url, $data)->assertUnprocessable();
+            Period::query()->whereKey($invoice->period_id)->update(['is_closed' => false]);
+        }
+        $this->assertDatabaseCount('payments', 1);
+        $this->postJson($url, $data)->assertOk();
+        $this->postJson($url, $data)->assertUnprocessable();
+        $import->execute($input);
+        $this->assertDatabaseCount('payments', 2);
+        $replacement = Payment::query()->where('source_key', 'reissue:' . $original->id)->sole();
+        $this->assertSame(70.0, $this->paidOf($claim));
+        $this->assertSame(0.01, $this->balance());
+        $this->assertSame(0.0, app(BalanceService::class)->getBalance($source->account_id));
+        $this->assertDatabaseHas('payment_odata_documents', $document);
+        $this->assertDatabaseHas('billing_events', ['payment_id' => $original->id, 'kind' => 'cancellation']);
+        $this->assertDatabaseHas('billing_events', [
+            'payment_id' => $replacement->id, 'kind' => 'receipt', 'actor_id' => $admin->id,
+            'amount' => 70.01, 'reason' => $data['reason'], 'accounting_date' => now()->toDateString(),
+        ]);
+        $this->getJson(route(RouteNames::ADMIN_PAYMENT_MANAGE_VIEW, $original->id))
+            ->assertJsonPath('billing.replacementId', $replacement->id)->assertJsonPath('billing.canReissue', false);
+        $this->getJson(route(RouteNames::ADMIN_PAYMENT_MANAGE_VIEW, $replacement->id))
+            ->assertJsonPath('billing.originalPaymentId', $original->id);
+        $this->artisan('billing:reconcile')->assertSuccessful();
     }
 
     public function test_bank_replay_keeps_original_date_and_one_receipt(): void

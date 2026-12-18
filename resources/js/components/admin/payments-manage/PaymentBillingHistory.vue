@@ -5,6 +5,12 @@
             Участок {{ payment.accountNumber || 'не указан' }} ·
             {{ channels[billing.source] ?? 'Источник не указан' }}
         </p>
+        <p v-if="billing.originalPaymentId">Исходное поступление №{{ billing.originalPaymentId }}</p>
+        <p v-if="billing.replacementId">Исправленное поступление №{{ billing.replacementId }}</p>
+        <button v-if="billing.canReissue" type="button" class="btn btn-sm btn-outline-primary mb-2"
+                :disabled="busy" @click="choose('reissue')">
+            Зарегистрировать на верном участке
+        </button>
         <dl class="row mb-2">
             <dt class="col-7">Исходная сумма</dt><dd class="col-5 text-end">{{ money(billing.cost) }}</dd>
             <dt class="col-7">Действующие списания</dt><dd class="col-5 text-end">{{ money(billing.allocated) }}</dd>
@@ -65,6 +71,7 @@ const emit = defineEmits(['refresh']);
 const { formatMoney } = useFormat();
 const money = (amount) => formatMoney(amount / 100);
 const channels = {
+    reissue: 'Исправление участка',
     admin: 'Ручной ввод',
     bank: 'Банковская выписка',
     cash: 'Касса',

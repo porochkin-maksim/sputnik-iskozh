@@ -23,11 +23,12 @@ final class BillingLedger
         }
     }
 
-    public static function receipt(Payment $payment, bool $opening = false): void
+    public static function receipt(Payment $payment, bool $opening = false, ?string $reason = null): void
     {
         DB::table('billing_events')->insert([
             'event_key' => 'receipt:' . $payment->id,
             'kind' => $opening ? 'opening_receipt' : 'receipt',
+            'reason' => $reason,
             'payment_id' => $payment->id,
             'account_id' => $payment->account_id,
             'amount' => $payment->getRawOriginal('cost'),

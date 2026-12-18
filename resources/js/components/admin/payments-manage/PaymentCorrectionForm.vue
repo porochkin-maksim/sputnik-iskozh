@@ -15,6 +15,14 @@
                 <p v-if="target">Остаток выбранного начисления после переноса — {{ money(target.remaining - amount) }}.</p>
             </div>
         </template>
+        <template v-else-if="kind === 'reissue'">
+            <p>Сегодня будет зарегистрировано {{ money(billing.cost) }} с автоматическим погашением долга.</p>
+            <label for="correct-number">Номер участка</label>
+            <input id="correct-number" v-model.trim="number" class="form-control mb-2" :disabled="busy" required>
+            <label for="correct-invoice">Номер счёта на этом участке</label>
+            <input id="correct-invoice" v-model.number="invoiceId" class="form-control mb-2" type="number"
+                   min="1" :disabled="busy" required>
+        </template>
         <template v-else>
             <div v-if="kind === 'refund'" class="mb-2">
                 <label for="payment-debit-amount" class="form-label">Сумма фактического возврата, ₽</label>
@@ -76,11 +84,14 @@ const emit = defineEmits(['close', 'refresh', 'busy']);
 const { formatMoney } = useFormat();
 const money = (cents) => formatMoney(cents / 100);
 const titles = {
+    reissue: 'Регистрация поступления на верном участке',
     reallocate: 'Перераспределение списания',
     reversal: 'Сторно списания',
     refund: 'Регистрация фактического возврата',
     cancellation: 'Отмена ошибочного поступления',
 };
+const number = ref('');
+const invoiceId = ref(null);
 const targetId = ref(null);
 const reference = ref('');
 const reason = ref('');
@@ -105,7 +116,9 @@ const after = computed(() => {
 });
 const shortfall = computed(() => Math.max(0, -after.value));
 const reversibleAllocations = computed(() => props.billing.events.filter((entry) => entry.canCorrect));
-const valid = computed(() => reason.value && amount.value > 0 && Number.isSafeInteger(amount.value)
+const valid = computed(() => props.kind === 'reissue'
+    ? reason.value && number.value && Number.isSafeInteger(invoiceId.value) && invoiceId.value > 0
+    : reason.value && amount.value > 0 && Number.isSafeInteger(amount.value)
     && (props.event || (reference.value && after.value >= 0))
     && (props.kind !== 'reallocate' || target.value));
 
@@ -118,6 +131,10 @@ const submit = async () => {
     if (props.event) {
         data.allocationId = props.event.allocationId;
         if (target.value) data.targetId = targetId.value;
+    }
+    else if (props.kind === 'reissue') {
+        data.invoiceId = invoiceId.value;
+        data.number = number.value;
     }
     else {
         data.reference = reference.value;
