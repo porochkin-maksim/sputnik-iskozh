@@ -129,6 +129,20 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
             ->sum(Allocation::AMOUNT);
     }
 
+    public function getActiveAllocatedSumsByAccountIds(array $accountIds): array
+    {
+        BillingLedger::assertReady();
+
+        return Allocation::query()
+            ->whereIn(Allocation::ACCOUNT_ID, $accountIds)
+            ->whereNull(Allocation::REVERSED_AT)
+            ->selectRaw('account_id, SUM(amount) AS total')
+            ->groupBy('account_id')
+            ->pluck('total', 'account_id')
+            ->map(static fn($total) => (float) $total)
+            ->all();
+    }
+
     public function getActiveAllocatedSumByAccountId(int $accountId): float
     {
         BillingLedger::assertReady();

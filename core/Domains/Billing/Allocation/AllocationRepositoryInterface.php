@@ -20,6 +20,9 @@ interface AllocationRepositoryInterface
 
     public function getActiveAllocatedSumByClaimId(int $claimId): float;
 
+    /** @return array<int, float> */
+    public function getActiveAllocatedSumsByAccountIds(array $accountIds): array;
+
     public function getActiveAllocatedSumByAccountId(int $accountId): float;
 
     /** Действующие списания на начисление прямым запросом, мимо локального кэша. */

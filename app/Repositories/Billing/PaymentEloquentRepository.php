@@ -61,6 +61,20 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
         return $this->search($this->getEmptySearcher()->setIds($ids));
     }
 
+    public function getVerifiedNetTotals(array $accountIds): array
+    {
+        $payments = $this->getQuery(Payment::query())
+            ->whereIn('payments.account_id', $accountIds)
+            ->where('payments.verified', true);
+
+        return DB::query()->fromSub($payments, 'verified_payments')
+            ->selectRaw('account_id, SUM(ROUND(cost - debited, 2)) AS total')
+            ->groupBy('account_id')
+            ->pluck('total', 'account_id')
+            ->map(static fn($total) => (float) $total)
+            ->all();
+    }
+
     public function save(PaymentEntity $payment): PaymentEntity
     {
         return DB::transaction(function () use ($payment): PaymentEntity {

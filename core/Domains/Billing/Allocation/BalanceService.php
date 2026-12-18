@@ -31,6 +31,27 @@ readonly class BalanceService
         return Kopecks::rubles($verifiedTotal - Kopecks::from($allocated));
     }
 
+    /** @return array<int, float> Баланс в рублях по ID участка. */
+    public function getBalances(array $accountIds): array
+    {
+        if ($accountIds === []) {
+            return [];
+        }
+
+        $balances = array_fill_keys($accountIds, 0.0);
+        $totals = $this->paymentService->getVerifiedNetTotals($accountIds);
+        if ($totals === []) {
+            return $balances;
+        }
+
+        $allocated = $this->allocationRepository->getActiveAllocatedSumsByAccountIds(array_keys($totals));
+        foreach ($totals as $id => $total) {
+            $balances[$id] = Kopecks::rubles(Kopecks::from($total) - Kopecks::from($allocated[$id] ?? 0.0));
+        }
+
+        return $balances;
+    }
+
     public function getFreeAmount(int $paymentId): float
     {
         $payment = $this->paymentService->getById($paymentId);

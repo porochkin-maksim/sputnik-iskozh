@@ -32,6 +32,12 @@ readonly class PaymentService
         return $this->paymentRepository->deleteById($id);
     }
 
+    /** @return array<int, float> */
+    public function getVerifiedNetTotals(array $accountIds): array
+    {
+        return $this->paymentRepository->getVerifiedNetTotals($accountIds);
+    }
+
     public function getVerifiedByAccount(?int $accountId): PaymentCollection
     {
         return $this->search(new PaymentSearcher()

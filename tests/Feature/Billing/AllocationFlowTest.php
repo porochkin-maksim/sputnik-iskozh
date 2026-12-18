@@ -47,6 +47,34 @@ class AllocationFlowTest extends FeatureTestCase
         $this->account = Account::factory()->create();
     }
 
+    public function test_batch_balances_match_single_accounts_in_three_queries(): void
+    {
+        $first = $this->account->id;
+        $this->makePayment(10.12);
+        $this->makePayment(0.01);
+        $this->makePayment(50.0, verified: false);
+        app(AllocateCommand::class)->execute($this->makeClaim($this->makeInvoice(), 10.12)->id, 10.12);
+        $this->account = Account::factory()->create();
+        $second = $this->account->id;
+        $this->makePayment(2.34);
+        $empty = Account::factory()->create()->id;
+        $service = app(BalanceService::class);
+        $this->assertSame([], $service->getBalances([]));
+        $connection = Payment::query()->getConnection();
+        $connection->enableQueryLog();
+        try {
+            $before = count($connection->getQueryLog());
+            $balances = $service->getBalances([$first, $second, $empty]);
+            $this->assertCount($before + 3, $connection->getQueryLog());
+        } finally {
+            $connection->disableQueryLog();
+        }
+        $this->assertSame([$first => 0.01, $second => 2.34, $empty => 0.0], $balances);
+        foreach ($balances as $id => $balance) {
+            $this->assertSame($service->getBalance($id), $balance);
+        }
+    }
+
     public function test_payment_card_corrections_preserve_money_and_reject_replays(): void
     {
         if (User::query()->find(UserIdEnum::OWNER) === null) {
@@ -98,6 +126,8 @@ class AllocationFlowTest extends FeatureTestCase
         $this->postJson($correction, array_replace($refund, ['expectedFree' => 5900]))->assertUnprocessable();
         $this->postJson($correction, $refund)->assertOk();
         $this->artisan('billing:reconcile')->assertSuccessful();
+        $service = app(BalanceService::class);
+        $this->assertSame($service->getBalance($this->account->id), $service->getBalances([$this->account->id])[$this->account->id]);
         $this->postJson($correction, array_replace($refund, ['expectedFree' => 1000, 'amount' => 500]))->assertUnprocessable();
         $reverse = ['kind' => 'reversal', 'allocationId' => $history[3]['allocationId'], 'reason' => 'Освобождение'];
         $this->postJson($correction, $reverse)->assertOk();

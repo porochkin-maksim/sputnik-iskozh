@@ -59,12 +59,13 @@ class TreasuryController extends Controller
 
         $response = $this->accountRepository->search($searcher);
 
+        $balances = $this->balanceService->getBalances($response->getIds());
         $accounts = [];
         foreach ($response->getItems() as $account) {
             $accounts[] = [
                 'id'      => $account->getId(),
                 'number'  => $account->getNumber(),
-                'balance' => $this->balanceService->getBalance($account->getId()),
+                'balance' => $balances[$account->getId()],
             ];
         }
 

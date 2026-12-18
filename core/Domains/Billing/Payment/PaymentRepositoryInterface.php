@@ -8,6 +8,9 @@ interface PaymentRepositoryInterface
 {
     public function search(SearcherInterface $searcher): PaymentSearchResponse;
 
+    /** @return array<int, float> */
+    public function getVerifiedNetTotals(array $accountIds): array;
+
     public function save(PaymentEntity $payment): PaymentEntity;
 
     public function getById(?int $id): ?PaymentEntity;
