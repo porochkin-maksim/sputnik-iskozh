@@ -23,7 +23,7 @@ readonly class DeleteClaimCommand
      *
      * @throws ValidationException
      */
-    public function execute(int $claimId): bool
+    public function execute(int $claimId, ?int $expectedInvoiceId = null, bool $onlyUnpaid = false): bool
     {
         $claim = $this->claimService->getById($claimId);
         if ($claim === null) {
@@ -35,13 +35,20 @@ readonly class DeleteClaimCommand
             throw new ValidationException([], 'Не определён лицевой счёт начисления');
         }
 
-        return $this->accountLock->exclusive($accountId, function () use ($claimId): bool {
+        return $this->accountLock->exclusive($accountId, function () use ($claimId, $accountId, $expectedInvoiceId, $onlyUnpaid): bool {
             // под замком начисление перечитывается: прочитанное снаружи могло устареть
             $claim = $this->claimService->getById($claimId);
             if ($claim === null) {
                 return false;
             }
 
+            if ($claim->isLocked() || $this->claimService->getAccountId($claim) !== $accountId
+                || ($expectedInvoiceId !== null && $claim->getInvoiceId() !== $expectedInvoiceId)) {
+                throw new ValidationException([], 'Начисление заблокировано или принадлежит другому счёту');
+            }
+            if ($onlyUnpaid && ($claim->getPaid() > 0 || $this->allocationService->getPaid($claim) > 0)) {
+                return false;
+            }
             $this->allocationService->reverseByClaim($claim);
 
             return $this->claimService->deleteById($claimId);

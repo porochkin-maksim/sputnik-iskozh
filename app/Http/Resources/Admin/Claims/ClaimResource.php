@@ -27,7 +27,7 @@ readonly class ClaimResource extends AbstractResource
         }
         $claimServiceType = $claimService?->getType();
 
-        $period = $this->claim->getInvoice()?->getPeriod();
+        $locked = $this->claim->isLocked();
 
         return [
             'id'         => $this->claim->getId(),
@@ -38,14 +38,14 @@ readonly class ClaimResource extends AbstractResource
             'delta'      => $this->claim->getDelta(),
             'serviceId'  => $this->claim->getServiceId(),
             'isDebt'     => $claimServiceType?->isDebt(),
-            'isLocked'   => $this->claim->isLocked(),
+            'isLocked'   => $locked,
             'service'    => $name,
             'name'       => $this->claim->getName(),
             'created'    => $this->formatDateTimeForRender($this->claim->getCreatedAt()),
             'actions'    => [
                 'view' => $access->can(PermissionEnum::CLAIMS_VIEW),
-                'edit' => $access->can(PermissionEnum::CLAIMS_EDIT) && ! $period?->isClosed(),
-                'drop' => $access->can(PermissionEnum::CLAIMS_DROP) && ! $period?->isClosed(),
+                'edit' => $access->can(PermissionEnum::CLAIMS_EDIT) && ! $locked,
+                'drop' => $access->can(PermissionEnum::CLAIMS_DROP) && ! $locked,
             ],
             'historyUrl' => $this->claim->getId()
                 ? HistoryChangesRoute::make(

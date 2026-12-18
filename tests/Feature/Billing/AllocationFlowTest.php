@@ -725,6 +725,123 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(1000.0, (float) $invoice->refresh()->{Invoice::COST});
     }
 
+    public function test_stale_payment_cannot_overwrite_or_delete_confirmed_receipt(): void
+    {
+        $payment = $this->makePayment(10.0, verified: false);
+        $service = app(\Core\Domains\Billing\Payment\PaymentService::class);
+        $stale = $service->getById($payment->id);
+        $service->save((clone $stale)->setVerified(true));
+        $this->assertWriteRejected(fn() => $service->save($stale->setCost(5.0)));
+        $this->assertWriteRejected(fn() => $service->deleteById($payment->id));
+        $this->assertTrue($payment->refresh()->verified);
+        $this->assertSame(10.0, $payment->cost);
+        $this->assertDatabaseHas('billing_events', ['payment_id' => $payment->id, 'kind' => 'receipt', 'amount' => 10]);
+    }
+
+    public function test_recalculation_does_not_touch_closed_period_with_unlocked_rows(): void
+    {
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 10.0);
+        $claim->update(['tariff' => 30.0]);
+        $this->makePayment(30.0);
+        Period::query()->whereKey($invoice->period_id)->update(['is_closed' => true]);
+
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id);
+
+        $this->assertSame(10.0, $claim->refresh()->cost);
+        $this->assertSame(0.0, $this->paidOf($claim));
+        $this->assertSame(30.0, $this->balance());
+    }
+
+    public function test_closed_period_protects_claims_even_without_individual_locks(): void
+    {
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 25.0);
+        $service = app(\Core\Domains\Billing\Claim\ClaimService::class);
+        $stale = $service->getById($claim->id);
+        $invoices = app(\Core\Domains\Billing\Invoice\InvoiceService::class);
+        $invoices->getById($invoice->id);
+        Period::query()->whereKey($invoice->period_id)->update(['is_closed' => true]);
+
+        $this->assertWriteRejected(fn() => $service->save($stale->setCost(1.0)));
+        $this->assertWriteRejected(fn() => $service->deleteById($claim->id));
+        $this->assertWriteRejected(fn() => $service->save($stale->setId(null)));
+        $this->assertSame(25.0, $claim->refresh()->cost);
+        $this->assertSame(1, Claim::query()->where('invoice_id', $invoice->id)->count());
+    }
+
+    public function test_closed_period_rejects_review_and_bank_import_after_invoice_was_read(): void
+    {
+        $invoice = $this->makeInvoice();
+        app(\Core\Domains\Billing\Invoice\InvoiceService::class)->getById($invoice->id);
+        Period::query()->whereKey($invoice->period_id)->update(['is_closed' => true]);
+        foreach ([null, 'bank'] as $source) {
+            $row = new \Core\Domains\Billing\Events\ImportPaymentData(
+                $invoice->id, 10.0, $this->account->id, 'Импорт', $source,
+                $source ? '001' : null, $source ? '42' : null, '2026-01-03',
+            );
+            $input = new \Core\App\Billing\Payment\SaveImportPaymentsInput([$row]);
+            $this->assertWriteRejected(fn() => app(\Core\App\Billing\Payment\SaveImportPaymentsCommand::class)->execute($input));
+        }
+        $this->assertDatabaseMissing('payments', ['invoice_id' => $invoice->id]);
+    }
+
+    public function test_deletion_checks_invoice_and_rechecks_paid_before_automatic_removal(): void
+    {
+        $invoice = $this->makeInvoice();
+        $other = $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $claim = $this->makeClaim($invoice, 25.0);
+        $this->makePayment(25.0);
+        app(AllocateCommand::class)->execute($claim->id, 25.0);
+        $delete = app(DeleteClaimCommand::class);
+        $this->assertWriteRejected(fn() => $delete->execute($claim->id, $other->id));
+        $this->assertFalse($delete->execute($claim->id, $invoice->id, onlyUnpaid: true));
+        $invoice->update(['is_locked' => true]);
+        $this->assertWriteRejected(fn() => $delete->execute($claim->id, $invoice->id));
+        $this->assertNull(Allocation::query()->sole()->reversed_at);
+        $this->assertSame(25.0, $this->paidOf($claim));
+        $this->assertSame(0.0, $this->balance());
+    }
+
+    public function test_invoice_delete_requires_open_empty_invoice(): void
+    {
+        $service = app(\Core\Domains\Billing\Invoice\InvoiceService::class);
+        $invoice = $this->makeInvoice();
+        $service->getById($invoice->id);
+        $invoice->update(['is_locked' => true]);
+        $this->assertWriteRejected(fn() => $service->deleteById($invoice->id));
+        $invoice->update(['is_locked' => false]);
+        $this->assertTrue($service->deleteById($invoice->id));
+        $this->assertNull($service->getById($invoice->id));
+
+        $other = $this->makeInvoice();
+        $this->makeClaim($other, 10.0);
+        $this->assertWriteRejected(fn() => $service->deleteById($other->id));
+    }
+
+    public function test_stale_invoice_cannot_be_moved_to_open_period(): void
+    {
+        $invoice = $this->makeInvoice();
+        $other = $this->makeInvoice(Carbon::parse('2027-01-01'));
+        $service = app(\Core\Domains\Billing\Invoice\InvoiceService::class);
+        $stale = $service->getById($invoice->id);
+        Period::query()->whereKey($invoice->period_id)->update(['is_closed' => true]);
+        $this->assertWriteRejected(fn() => $service->save($stale->setPeriodId($other->period_id)));
+        $this->assertWriteRejected(fn() => $service->deleteById($invoice->id));
+        $this->assertNotSame($other->period_id, $invoice->refresh()->period_id);
+    }
+
+    private function assertWriteRejected(callable $write): void
+    {
+        try {
+            $write();
+            $this->fail('Ожидался отказ в записи');
+        }
+        catch (ValidationException) {
+            $this->addToAssertionCount(1);
+        }
+    }
+
     public function test_delete_claim_reverses_its_allocations(): void
     {
         $invoice = $this->makeInvoice();

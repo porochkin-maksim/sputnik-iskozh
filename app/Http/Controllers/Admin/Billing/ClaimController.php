@@ -95,9 +95,12 @@ class ClaimController extends Controller
         }
         $this->assertNotClosedByInvoiceId($invoiceId);
 
+        if ($request->getIntOrNull('invoice_id') !== $invoiceId) {
+            abort(422, 'Счёт начисления не совпадает с выбранным счётом');
+        }
         $claim = $this->saveCommand->execute(
             id       : $request->getIntOrNull('id'),
-            invoiceId: $request->getIntOrNull('invoice_id'),
+            invoiceId: $invoiceId,
             serviceId: $request->getIntOrNull('service_id'),
             tariff   : BillingDecimal::input($request->input('tariff'), 'tariff', 6),
             cost     : BillingDecimal::input($request->input('cost'), 'cost'),
@@ -132,8 +135,7 @@ class ClaimController extends Controller
         $invoice      = $this->invoiceService->search(
             new InvoiceSearcher()->setId($invoiceId)->setWithPeriod(),
         )->getItems()->first();
-        $period       = $invoice?->getPeriod();
-        $periodClosed = $period && $period->isClosed();
+        $locked = ! $invoice || $invoice->isLocked();
 
         return response()->json([
             'claims'     => new ClaimsListResource($claims),
@@ -143,8 +145,8 @@ class ClaimController extends Controller
             ),
             'actions'    => [
                 'view' => $roleDecorator->can(PermissionEnum::CLAIMS_VIEW),
-                'edit' => $roleDecorator->can(PermissionEnum::CLAIMS_EDIT) && ! $periodClosed,
-                'drop' => $roleDecorator->can(PermissionEnum::CLAIMS_DROP) && ! $periodClosed,
+                'edit' => $roleDecorator->can(PermissionEnum::CLAIMS_EDIT) && ! $locked,
+                'drop' => $roleDecorator->can(PermissionEnum::CLAIMS_DROP) && ! $locked,
             ],
         ]);
     }
@@ -157,7 +159,7 @@ class ClaimController extends Controller
 
         $this->assertNotClosedByInvoiceId($invoiceId);
 
-        return $this->deleteClaimCommand->execute($id);
+        return $this->deleteClaimCommand->execute($id, $invoiceId);
     }
 
     public function resetPaid(int $invoiceId, int $id): JsonResponse

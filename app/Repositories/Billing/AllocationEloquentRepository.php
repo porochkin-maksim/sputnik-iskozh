@@ -64,6 +64,7 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
         $model = $this->mapper->makeRepositoryDataFromEntity($allocation, null);
         BillingLedger::assertReady();
         \Illuminate\Support\Facades\DB::transaction(static function () use ($model, $allocation): void {
+            BillingWriteLock::claim($allocation->getClaimId(), accountId: $allocation->getAccountId());
             $model->save();
             BillingLedger::allocation($model, false, $allocation->getReason(), $allocation->getGroupId());
         });
@@ -79,7 +80,10 @@ class AllocationEloquentRepository implements AllocationRepositoryInterface
 
         BillingLedger::assertReady();
         \Illuminate\Support\Facades\DB::transaction(static function () use ($allocation): void {
+            BillingWriteLock::claim($allocation->getClaimId(), accountId: $allocation->getAccountId());
             $updated = Allocation::query()
+                ->where('claim_id', $allocation->getClaimId())
+                ->where('account_id', $allocation->getAccountId())
                 ->whereKey($allocation->getId())
                 ->whereNull(Allocation::REVERSED_AT)
                 ->update([

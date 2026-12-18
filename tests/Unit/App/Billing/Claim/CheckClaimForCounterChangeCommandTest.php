@@ -3,6 +3,7 @@
 namespace Tests\Unit\App\Billing\Claim;
 
 use Core\App\Billing\Claim\CheckClaimForCounterChangeCommand;
+use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Claim\CheckClaimForCounterChangeInput;
 use Core\Domains\Account\AccountEntity;
 use Core\Domains\Account\AccountService;
@@ -39,6 +40,7 @@ use Tests\TestCase;
 
 class CheckClaimForCounterChangeCommandTest extends TestCase
 {
+    private RecalcClaimsPaidCommand $recalcClaimsPaid;
     private ClaimToObjectService              $claimToObjectService;
     private CounterHistoryService             $counterHistoryService;
     private CounterService                    $counterService;
@@ -69,6 +71,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
         $this->claimService          = $this->createMock(ClaimService::class);
         $this->historyChangesService = $this->createMock(HistoryChangesService::class);
 
+        $lock = $this->createMock(\Core\Contracts\AccountLockInterface::class);
+        $lock->method('exclusive')->willReturnCallback(static fn(int $id, callable $callback) => $callback());
         $this->command = new CheckClaimForCounterChangeCommand(
             $this->claimToObjectService,
             $this->counterHistoryService,
@@ -82,6 +86,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             $this->claimService,
             $this->historyChangesService,
             $this->deleteClaim = $this->createMock(\Core\App\Billing\Claim\DeleteClaimCommand::class),
+            $lock,
+            $this->recalcClaimsPaid = $this->createMock(RecalcClaimsPaidCommand::class),
         );
     }
 
@@ -107,8 +113,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->with(5)
         ;
 
-        $this->invoiceService->expects($this->once())
-            ->method('recalcInvoice')
+        $this->recalcClaimsPaid->expects($this->once())
+            ->method('execute')
             ->with(10, true)
         ;
 
@@ -148,8 +154,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->with(5)
         ;
 
-        $this->invoiceService->expects($this->once())
-            ->method('recalcInvoice')
+        $this->recalcClaimsPaid->expects($this->once())
+            ->method('execute')
             ->with(10, true)
         ;
 
@@ -167,7 +173,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
         $history = new CounterHistoryEntity;
         $history->setId(1)->setCounterId(100)->setValue(150.0)->setDate(now());
 
-        $this->counterHistoryService->expects($this->once())
+        $this->counterHistoryService->expects($this->exactly(2))
             ->method('getById')
             ->with(1)
             ->willReturn($history)
@@ -178,7 +184,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
 
         $counterResponse = new CounterSearchResponse;
         $counterResponse->setItems(new CounterCollection([$counter]));
-        $this->counterService->expects($this->once())
+        $this->counterService->expects($this->exactly(2))
             ->method('search')
             ->with($this->isInstanceOf(CounterSearcher::class))
             ->willReturn($counterResponse)
@@ -240,8 +246,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->willReturnCallback(fn(ClaimEntity $c) => $c->setId(70))
         ;
 
-        $this->invoiceService->expects($this->once())
-            ->method('recalcInvoice')
+        $this->recalcClaimsPaid->expects($this->once())
+            ->method('execute')
             ->with(50, true)
         ;
 
@@ -277,6 +283,24 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
         $this->command->execute(new CheckClaimForCounterChangeInput(1));
     }
 
+    public function test_locked_claim_is_not_repriced_or_removed(): void
+    {
+        $history = new CounterHistoryEntity()->setCounterId(100);
+        $counter = new CounterEntity()->setId(100)->setAccountId(200);
+        $response = new CounterSearchResponse();
+        $response->setItems(new CounterCollection([$counter]));
+        $this->counterHistoryService->method('getById')->willReturn($history);
+        $this->counterService->method('search')->willReturn($response);
+        $this->claimToObjectService->method('getByReference')->willReturn(
+            new ClaimEntity()->setId(5)->setInvoiceId(50)->setIsLocked(true),
+        );
+        $this->claimService->expects($this->never())->method('save');
+        $this->deleteClaim->expects($this->never())->method('execute');
+        $this->expectException(\Core\Exceptions\ValidationException::class);
+
+        $this->command->execute(new CheckClaimForCounterChangeInput(1));
+    }
+
     public function test_execute_updates_existing_claim(): void
     {
         $claim = new ClaimEntity;
@@ -291,7 +315,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
         $history = new CounterHistoryEntity;
         $history->setCounterId(100)->setValue(150.0)->setDate(now());
 
-        $this->counterHistoryService->expects($this->once())
+        $this->counterHistoryService->expects($this->exactly(2))
             ->method('getById')
             ->with(1)
             ->willReturn($history)
@@ -302,7 +326,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
 
         $counterResponse = new CounterSearchResponse;
         $counterResponse->setItems(new CounterCollection([$counter]));
-        $this->counterService->expects($this->once())
+        $this->counterService->expects($this->exactly(2))
             ->method('search')
             ->willReturn($counterResponse)
         ;
@@ -347,6 +371,7 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
 
         $this->invoiceService->expects($this->once())
             ->method('search')
+            ->with($this->callback(static fn(InvoiceSearcher $query) => $query->getIds() === [50]))
             ->willReturn($invoiceResponse)
         ;
 
@@ -357,8 +382,8 @@ class CheckClaimForCounterChangeCommandTest extends TestCase
             ->willReturnCallback(fn(ClaimEntity $c) => $c)
         ;
 
-        $this->invoiceService->expects($this->once())
-            ->method('recalcInvoice')
+        $this->recalcClaimsPaid->expects($this->once())
+            ->method('execute')
         ;
 
         $this->historyChangesService->expects($this->once())

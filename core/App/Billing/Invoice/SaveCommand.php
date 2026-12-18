@@ -3,10 +3,12 @@
 namespace Core\App\Billing\Invoice;
 
 use App\Jobs\Billing\CreateClaimsAndPaymentsForRegularInvoiceJob;
+use Core\Contracts\AccountLockInterface;
 use Core\Domains\Billing\Invoice\InvoiceEntity;
 use Core\Domains\Billing\Invoice\InvoiceFactory;
 use Core\Domains\Billing\Invoice\InvoiceService;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
+use Core\Exceptions\ValidationException;
 
 readonly class SaveCommand
 {
@@ -14,6 +16,7 @@ readonly class SaveCommand
         private InvoiceFactory $invoiceFactory,
         private InvoiceService $invoiceService,
         private SaveValidator $validator,
+        private AccountLockInterface $accountLock,
     )
     {
     }
@@ -27,24 +30,28 @@ readonly class SaveCommand
     ): ?InvoiceEntity {
         $this->validator->validate($periodId, $accountId, $type, $name);
 
-        $invoice = $id
-            ? $this->invoiceService->getById($id)
-            : $this->invoiceFactory->makeDefault()
-                ->setType(InvoiceTypeEnum::tryFrom($type))
-                ->setPeriodId($periodId)
-                ->setAccountId($accountId);
+        if ($id !== null) {
+            return $this->accountLock->exclusive($accountId, function () use ($id, $accountId, $periodId, $name): ?InvoiceEntity {
+                $invoice = $this->invoiceService->getById($id);
+                if ( ! $invoice) {
+                    return null;
+                }
+                if ($invoice->isLocked() || $invoice->getAccountId() !== $accountId || $invoice->getPeriodId() !== $periodId) {
+                    throw new ValidationException([], 'Проверьте участок, период и доступность счёта');
+                }
 
-        if (! $invoice) {
-            return null;
+                return $this->invoiceService->save($invoice->setName($name));
+            });
         }
 
-        $invoice->setName($name);
+        $invoice = $this->invoiceFactory->makeDefault()
+            ->setType(InvoiceTypeEnum::tryFrom($type))
+            ->setPeriodId($periodId)
+            ->setAccountId($accountId)
+            ->setName($name);
 
         $invoice = $this->invoiceService->save($invoice);
-
-        if ($id === null) {
-            CreateClaimsAndPaymentsForRegularInvoiceJob::dispatchIfNeeded($invoice->getId());
-        }
+        CreateClaimsAndPaymentsForRegularInvoiceJob::dispatchIfNeeded($invoice->getId());
 
         return $invoice;
     }

@@ -2,8 +2,10 @@
 
 namespace App\Repositories\Billing;
 
+use App\Models\Billing\Allocation;
 use App\Models\Billing\Claim;
 use App\Models\Billing\Invoice;
+use App\Repositories\Shared\Cache\CacheLocator;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
 use Core\Domains\Billing\Claim\ClaimCollection;
@@ -11,6 +13,7 @@ use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimRepositoryInterface;
 use Core\Domains\Billing\Claim\ClaimSearcher;
 use Core\Domains\Billing\Claim\ClaimSearchResponse;
+use Core\Exceptions\ValidationException;
 use Core\Repositories\RepositoryConfig;
 use Core\Repositories\SearcherInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,27 +65,21 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
     public function deleteById(?int $id): bool
     {
         return \Illuminate\Support\Facades\DB::transaction(static function () use ($id): bool {
-            $claim = Claim::query()->lockForUpdate()->find($id);
-            if (!$claim) {
+            if ( ! Claim::query()->whereKey($id)->exists()) {
                 return false;
             }
-            self::assertOpen($claim->invoice_id, $claim);
+            $claim = BillingWriteLock::claim($id);
             if ((float) $claim->cash_rounding !== 0.0) {
-                throw new \Core\Exceptions\ValidationException([], 'Сначала отмените округление кассового платежа');
+                throw new ValidationException([], 'Сначала отмените округление кассового платежа');
             }
-            \App\Models\Billing\Allocation::query()->where('claim_id', $id)->whereNotNull('reversed_at')
+            Allocation::query()->where('claim_id', $id)->whereNotNull('reversed_at')
                 ->update(['claim_id' => null]);
 
-            return (bool) $claim->delete();
-        });
-    }
+            $deleted = (bool) $claim->delete();
+            CacheLocator::LocalCache()->dropAll();
 
-    private static function assertOpen(int $invoiceId, ?Claim $claim): void
-    {
-        $invoice = Invoice::query()->lockForUpdate()->find($invoiceId);
-        if (!$invoice || $invoice->is_locked || $claim?->is_locked || ($claim && $claim->invoice_id !== $invoiceId)) {
-            throw new \Core\Exceptions\ValidationException([], 'Изменение закрытого начисления или перенос между счетами запрещены');
-        }
+            return $deleted;
+        });
     }
 
     public function save(ClaimEntity $claim): ClaimEntity
@@ -93,16 +90,18 @@ class ClaimEloquentRepository implements ClaimRepositoryInterface
     private function saveOpen(ClaimEntity $claim): ClaimEntity
     {
         /** @var Claim|null $model */
-        $model = $claim->getId() ? Claim::query()->lockForUpdate()->findOrFail($claim->getId()) : null;
-        self::assertOpen($claim->getInvoiceId(), $model);
+        $model = $claim->getId() ? BillingWriteLock::claim($claim->getId(), $claim->getInvoiceId()) : null;
+        if ( ! $model) {
+            BillingWriteLock::invoice($claim->getInvoiceId());
+        }
         if ($model && ((float) $model->cash_rounding !== $claim->getCashRounding()
             || ($claim->getCashRounding() !== 0.0 && $claim->getPayable() < 0))) {
-            throw new \Core\Exceptions\ValidationException([], 'Проверьте кассовое округление начисления');
+            throw new ValidationException([], 'Проверьте кассовое округление начисления');
         }
         /** @var Claim $model */
         $model = $this->mapper->makeRepositoryDataFromEntity($claim, $model);
         $model->save();
-        \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+        CacheLocator::LocalCache()->dropAll();
 
         return $this->mapper->makeEntityFromRepositoryData($model);
     }

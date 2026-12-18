@@ -238,6 +238,6 @@ class ClaimEntity
 
     public function isLocked(): bool
     {
-        return ($this->isLocked ?? false) || ($this->invoice?->getPeriod()?->isClosed() ?? false);
+        return ($this->isLocked ?? false) || ($this->invoice?->isLocked() ?? false);
     }
 }

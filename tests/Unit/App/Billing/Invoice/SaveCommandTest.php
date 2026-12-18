@@ -28,10 +28,13 @@ class SaveCommandTest extends TestCase
 
         $this->instance(LockService::class, $this->createMock(LockService::class));
 
+        $lock = $this->createMock(\Core\Contracts\AccountLockInterface::class);
+        $lock->method('exclusive')->willReturnCallback(static fn(int $id, callable $callback) => $callback());
         $this->command = new SaveCommand(
             $this->invoiceFactory,
             $this->invoiceService,
             $this->validator,
+            $lock,
         );
     }
 
@@ -77,6 +80,16 @@ class SaveCommandTest extends TestCase
 
         $this->assertSame(5, $result->getId());
         $this->assertSame('updated', $result->getName());
+    }
+
+    public function test_rejects_invoice_from_another_period(): void
+    {
+        $existing = new InvoiceEntity()->setId(5)->setPeriodId(3)->setAccountId(2);
+        $this->invoiceService->method('getById')->willReturn($existing);
+        $this->invoiceService->expects($this->never())->method('save');
+        $this->expectException(\Core\Exceptions\ValidationException::class);
+
+        $this->command->execute(5, 1, 2, 1, 'updated');
     }
 
     public function test_execute_returns_null_when_invoice_not_found(): void

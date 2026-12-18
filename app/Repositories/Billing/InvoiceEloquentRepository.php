@@ -74,9 +74,12 @@ class InvoiceEloquentRepository implements InvoiceRepositoryInterface
     private function saveOpen(InvoiceEntity $invoice): InvoiceEntity
     {
         /** @var Invoice|null $model */
-        $model = $invoice->getId() ? Invoice::query()->lockForUpdate()->findOrFail($invoice->getId()) : null;
-        if ($model?->is_locked || \App\Models\Billing\Period::query()->whereKey($invoice->getPeriodId())->sharedLock()->value('is_closed')) {
-            throw new \Core\Exceptions\ValidationException([], 'Изменение закрытого счёта запрещено');
+        $model = $invoice->getId() ? BillingWriteLock::invoice($invoice->getId(), $invoice->getAccountId()) : null;
+        if ( ! $model) {
+            BillingWriteLock::period($invoice->getAccountId(), $invoice->getPeriodId());
+        }
+        elseif ($model->period_id !== $invoice->getPeriodId()) {
+            throw new \Core\Exceptions\ValidationException([], 'Перенос счёта между периодами запрещён');
         }
         if ($model && $model->rounding_payment_id !== $invoice->getRoundingPaymentId()) {
             throw new \Core\Exceptions\ValidationException([], 'Округление изменилось. Обновите счёт');
@@ -87,6 +90,24 @@ class InvoiceEloquentRepository implements InvoiceRepositoryInterface
         \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
 
         return $this->mapper->makeEntityFromRepositoryData($model);
+    }
+
+    public function deleteById(?int $id): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(static function () use ($id): bool {
+            if ( ! Invoice::query()->whereKey($id)->exists()) {
+                return false;
+            }
+            $invoice = BillingWriteLock::invoice($id);
+            if ($invoice->rounding_payment_id || \App\Models\Billing\Claim::query()->where('invoice_id', $id)->lockForUpdate()->first()
+                || \App\Models\Billing\Payment::query()->where('invoice_id', $id)->lockForUpdate()->first()) {
+                throw new \Core\Exceptions\ValidationException([], 'Нельзя удалить счёт с начислениями или платежами');
+            }
+            $deleted = (bool) $invoice->delete();
+            \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
+
+            return $deleted;
+        });
     }
 
     public function getById(?int $id): ?InvoiceEntity

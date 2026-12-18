@@ -4,6 +4,8 @@ namespace Core\App\Billing\Claim;
 
 use App\Models\Billing\Invoice;
 use App\Models\Counter\Counter;
+use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
+use Core\Contracts\AccountLockInterface;
 use Core\Domains\Billing\BillingDecimal;
 use Carbon\Carbon;
 use Core\Domains\Account\AccountService;
@@ -44,16 +46,46 @@ readonly class CheckClaimForCounterChangeCommand
         private ClaimService          $claimService,
         private HistoryChangesService $historyChangesService,
         private DeleteClaimCommand    $deleteClaimCommand,
+        private AccountLockInterface  $accountLock,
+        private RecalcClaimsPaidCommand $recalcClaimsPaid,
     )
     {
     }
 
     public function execute(CheckClaimForCounterChangeInput $input): void
     {
+        $history = $this->counterHistoryService->getById($input->counterHistoryId);
+        $counter = $history ? $this->findCounter($history->getCounterId()) : null;
+        if ( ! $counter?->getAccountId()) {
+            $this->deleteClaim($this->claimToObjectService->getByReference(
+                ClaimObjectTypeEnum::COUNTER_HISTORY, $input->counterHistoryId,
+            ));
+
+            return;
+        }
+
+        $accountId = $counter->getAccountId();
+        $this->accountLock->exclusive($accountId, fn() => $this->recalculate($input, $accountId));
+    }
+
+    private function findCounter(int $id): ?\Core\Domains\Counter\CounterEntity
+    {
+        $searcher = new CounterSearcher()
+            ->setId($id)
+            ->addWhere(Counter::IS_INVOICING, SearcherInterface::EQUALS, true);
+
+        return $this->counterService->search($searcher)->getItems()->first();
+    }
+
+    private function recalculate(CheckClaimForCounterChangeInput $input, int $accountId): void
+    {
         $claim = $this->claimToObjectService
             ->getByReference(ClaimObjectTypeEnum::COUNTER_HISTORY, $input->counterHistoryId)
         ;
 
+        if ($claim?->isLocked()) {
+            throw new \Core\Exceptions\ValidationException([], 'Начисление по счётчику заблокировано');
+        }
         $history = $this->counterHistoryService->getById($input->counterHistoryId);
         if ( ! $history) {
             $this->deleteClaim($claim);
@@ -61,17 +93,9 @@ readonly class CheckClaimForCounterChangeCommand
             return;
         }
 
-        $counterSearcher = new CounterSearcher();
-        $counterSearcher
-            ->setId($history->getCounterId())
-            ->addWhere(Counter::IS_INVOICING, SearcherInterface::EQUALS, true)
-        ;
-        $counter = $this->counterService->search($counterSearcher)->getItems()->first();
-
-        if ( ! $counter) {
-            $this->deleteClaim($claim);
-
-            return;
+        $counter = $this->findCounter($history->getCounterId());
+        if ($counter?->getAccountId() !== $accountId) {
+            throw new \Core\Exceptions\ValidationException([], 'Принадлежность счётчика изменилась');
         }
 
         $previous = $this->counterHistoryService->getPrevious($history);
@@ -124,7 +148,10 @@ readonly class CheckClaimForCounterChangeCommand
             return;
         }
 
-        $linkingInvoice = $this->getLinkingInvoice($period->getId(), $account->getId(), $service->getId());
+        $linkingInvoice = $this->getLinkingInvoice($period->getId(), $account->getId(), $service->getId(), $claim?->getInvoiceId());
+        if ($linkingInvoice?->isLocked() || ($claim && ( ! $linkingInvoice || $linkingInvoice->getId() !== $claim->getInvoiceId()))) {
+            throw new \Core\Exceptions\ValidationException([], 'Счёт начисления по счётчику недоступен');
+        }
 
         $claimExists = (bool) $claim;
 
@@ -161,7 +188,7 @@ readonly class CheckClaimForCounterChangeCommand
         $claim->setTariff($service->getCost())->setCost($cost);
         $claim = $this->claimService->save($claim);
 
-        $this->invoiceService->recalcInvoice($linkingInvoice->getId(), true);
+        $this->recalcClaimsPaid->execute($linkingInvoice->getId(), true);
 
         if ($hasChanges) {
             $message = sprintf(
@@ -194,21 +221,28 @@ readonly class CheckClaimForCounterChangeCommand
             $invoiceId = $claim->getInvoiceId();
             $this->deleteClaimCommand->execute($claim->getId());
             if ($invoiceId) {
-                $this->invoiceService->recalcInvoice($invoiceId, true);
+                $this->recalcClaimsPaid->execute($invoiceId, true);
             }
         }
     }
 
-    private function getLinkingInvoice(int $periodId, int $accountId, int $serviceId): ?InvoiceEntity
+    private function getLinkingInvoice(int $periodId, int $accountId, int $serviceId, ?int $invoiceId): ?InvoiceEntity
     {
         $invoiceSearcher = new InvoiceSearcher()
-            ->setPeriodId($periodId)
+            ->setWithPeriod()
             ->setAccountId($accountId)
             ->setServiceId($serviceId)
             ->setType(InvoiceTypeEnum::INCOME)
             ->setSortOrderProperty(Invoice::ID, SearcherInterface::SORT_ORDER_DESC)
             ->setLimit(1)
         ;
+
+        if ($invoiceId !== null) {
+            $invoiceSearcher->setId($invoiceId);
+        }
+        else {
+            $invoiceSearcher->setPeriodId($periodId);
+        }
 
         return $this->invoiceService->search($invoiceSearcher)->getItems()->first();
     }

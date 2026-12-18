@@ -3,6 +3,7 @@
 namespace Tests\Unit\App\Billing\Claim;
 
 use Core\App\Billing\Claim\SaveCommand;
+use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
 use Core\App\Billing\Claim\SaveValidator;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimFactory;
@@ -27,11 +28,20 @@ class SaveCommandTest extends TestCase
         $this->validator       = $this->createMock(SaveValidator::class);
         $this->invoiceService  = $this->createMock(InvoiceService::class);
 
+        $lock = $this->createMock(\Core\Contracts\AccountLockInterface::class);
+        $lock->method('exclusive')->willReturnCallback(static fn(int $id, callable $callback) => $callback());
+        $invoice = new \Core\Domains\Billing\Invoice\InvoiceEntity()->setId(1)->setAccountId(10);
+        $response = new \Core\Domains\Billing\Invoice\InvoiceSearchResponse();
+        $response->setItems(new \Core\Domains\Billing\Invoice\InvoiceCollection([$invoice]));
+        $this->invoiceService->method('getById')->willReturn($invoice);
+        $this->invoiceService->method('search')->willReturn($response);
         $this->command = new SaveCommand(
             $this->claimService,
             $this->claimFactory,
             $this->validator,
             $this->invoiceService,
+            $lock,
+            $this->createMock(RecalcClaimsPaidCommand::class),
         );
     }
 

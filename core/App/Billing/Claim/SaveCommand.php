@@ -2,6 +2,8 @@
 
 namespace Core\App\Billing\Claim;
 
+use Core\App\Billing\Invoice\RecalcClaimsPaidCommand;
+use Core\Contracts\AccountLockInterface;
 use Core\Domains\Billing\BillingDecimal;
 use Core\Domains\Billing\Claim\ClaimEntity;
 use Core\Domains\Billing\Claim\ClaimFactory;
@@ -17,6 +19,8 @@ readonly class SaveCommand
         private ClaimFactory   $claimFactory,
         private SaveValidator  $validator,
         private InvoiceService $invoiceService,
+        private AccountLockInterface $accountLock,
+        private RecalcClaimsPaidCommand $recalcClaimsPaid,
     )
     {
     }
@@ -36,7 +40,32 @@ readonly class SaveCommand
     {
         $this->validator->validate($invoiceId, $serviceId, $tariff, $cost, $name, $quantity);
 
-        $this->assertPeriodNotClosed($invoiceId);
+        $accountId = $this->invoiceService->getById($invoiceId)?->getAccountId();
+        if ($accountId === null) {
+            throw new ValidationException([], 'Счёт не найден');
+        }
+
+        return $this->accountLock->exclusive($accountId, fn() => $this->save(
+            $accountId, $id, $invoiceId, $serviceId, $tariff ?? $cost, $name, $quantity,
+        ));
+    }
+
+    private function save(
+        int $accountId,
+        ?int $id,
+        int $invoiceId,
+        int $serviceId,
+        float $tariff,
+        ?string $name,
+        float $quantity,
+    ): ?ClaimEntity
+    {
+        $invoice = $this->invoiceService->search(
+            InvoiceSearcher::make()->setId($invoiceId)->setWithPeriod()->setLimit(1),
+        )->getItems()->first();
+        if ( ! $invoice || $invoice->getAccountId() !== $accountId || $invoice->isLocked()) {
+            throw new ValidationException([], 'Счёт недоступен для редактирования');
+        }
 
         $isNew = $id === null;
 
@@ -56,7 +85,7 @@ readonly class SaveCommand
 
         $claim
             ->setName($name)
-            ->setTariff($tariff ?? $cost)
+            ->setTariff($tariff)
             ->setQuantity($quantity)
         ;
 
@@ -65,34 +94,9 @@ readonly class SaveCommand
         $saved = $this->claimService->save($claim);
 
         if ($saved->getInvoiceId()) {
-            $this->invoiceService->recalcInvoice($saved->getInvoiceId(), true);
+            $this->recalcClaimsPaid->execute($saved->getInvoiceId(), true);
         }
 
         return $saved;
-    }
-
-    /**
-     * @throws ValidationException
-     */
-    private function assertPeriodNotClosed(?int $invoiceId): void
-    {
-        if ($invoiceId === null) {
-            return;
-        }
-
-        $invoice = $this->invoiceService->search(
-            InvoiceSearcher::make()
-                ->setId($invoiceId)
-                ->setWithPeriod()
-                ->setLimit(1),
-        )->getItems()->first();
-
-        if ($invoice === null) {
-            return;
-        }
-
-        if ($invoice->isLocked()) {
-            throw new ValidationException([], 'Период закрыт, редактирование невозможно');
-        }
     }
 }

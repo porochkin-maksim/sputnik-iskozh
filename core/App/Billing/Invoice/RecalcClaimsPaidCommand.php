@@ -76,6 +76,9 @@ readonly class RecalcClaimsPaidCommand
                 return;
             }
 
+            if ($invoice->getAccountId() !== $accountId) {
+                throw new \Core\Exceptions\ValidationException([], 'Участок счёта изменился');
+            }
             if ($invoice->getType() === InvoiceTypeEnum::OUTCOME) {
                 $this->recalcOutcome($invoice);
 
@@ -99,7 +102,7 @@ readonly class RecalcClaimsPaidCommand
     private function findInvoice(int $invoiceId): ?InvoiceEntity
     {
         return $this->invoiceService->search(
-            new InvoiceSearcher()->setId($invoiceId)->setWithClaims(),
+            new InvoiceSearcher()->setId($invoiceId)->setWithClaims()->setWithPeriod(),
         )->getItems()->first();
     }
 

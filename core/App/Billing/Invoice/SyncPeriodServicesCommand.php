@@ -48,6 +48,7 @@ readonly class SyncPeriodServicesCommand
         $invoices = $this->invoiceService->search(
             InvoiceSearcher::make()
                 ->setPeriodId($periodId)
+                ->setWithPeriod()
                 ->setType(InvoiceTypeEnum::REGULAR),
         )->getItems();
 
@@ -57,7 +58,7 @@ readonly class SyncPeriodServicesCommand
         $processed = 0;
 
         foreach ($invoices as $invoice) {
-            if ($invoice->getAccountId() === AccountIdEnum::SNT->value) {
+            if ($invoice->isLocked() || $invoice->getAccountId() === AccountIdEnum::SNT->value) {
                 continue;
             }
 
@@ -74,12 +75,15 @@ readonly class SyncPeriodServicesCommand
                     continue;
                 }
 
-                if ((float) $claim->getPaid() > 0) {
+                if ($claim->isLocked() || (float) $claim->getPaid() > 0) {
                     $skipped++;
                     continue;
                 }
 
-                $this->deleteClaimCommand->execute($claim->getId());
+                if ( ! $this->deleteClaimCommand->execute($claim->getId(), $invoice->getId(), onlyUnpaid: true)) {
+                    $skipped++;
+                    continue;
+                }
                 $removed++;
             }
 

@@ -73,6 +73,9 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
             }
             $confirmed = $model?->verified ?? false;
             $source = $payment->getData()['source_key'] ?? null;
+            if ( ! $model && ($payment->getData()['import'] ?? false)) {
+                BillingWriteLock::invoice($payment->getInvoiceId(), $payment->getAccountId());
+            }
             if (!$model && $source) {
                 $acquiringId = $payment->getData()['acquiring_id'] ?? null;
                 $matched = DB::table('billing_events')->where('event_key', 'match:' . $source)->first();
