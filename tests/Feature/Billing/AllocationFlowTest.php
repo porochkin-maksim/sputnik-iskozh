@@ -713,6 +713,32 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(400.0, $this->balance());
     }
 
+    public function test_cost_reduction_preserves_source_before_fifo_uses_backdated_payment(): void
+    {
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 10.0);
+        $original = $this->makePayment(10.0);
+        app(AllocateCommand::class)->execute($claim->id, 10.0);
+
+        $backdated = $this->makePayment(2.0, Carbon::parse('2026-01-01'));
+        $claim->forceFill([Claim::TARIFF => 6.01])->save();
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id, redistribute: false);
+
+        $this->assertSame(6.01, $this->allocatedFrom($original));
+        $this->assertSame(0.0, $this->allocatedFrom($backdated));
+        $this->assertSame(5.99, $this->balance());
+
+        $next = $this->makeClaim($invoice, 2.01);
+        app(AllocateAllCommand::class)->execute($this->account->id);
+        app(AllocateAllCommand::class)->execute($this->account->id);
+
+        $this->assertSame(6.01, $this->paidOf($claim));
+        $this->assertSame(2.01, $this->paidOf($next));
+        $this->assertSame(2.0, $this->allocatedFrom($backdated));
+        $this->assertSame(6.02, $this->allocatedFrom($original));
+        $this->assertSame(3.98, $this->balance());
+    }
+
     public function test_recalc_for_account_pays_invoices_of_open_periods(): void
     {
         $invoice = $this->makeInvoice();
