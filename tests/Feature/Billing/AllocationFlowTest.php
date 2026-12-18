@@ -589,20 +589,47 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(0.0, $this->balance());
     }
 
-    public function test_selected_invoice_receives_only_the_last_kopeck_after_older_debt(): void
+    public static function selectedInvoicePayments(): array
+    {
+        return [
+            'последняя копейка' => [50001, 1, 0],
+            'частичная оплата' => [120000, 70000, 0],
+            'переплата' => [150001, 100000, 1],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('selectedInvoicePayments')]
+    public function test_selected_invoice_respects_older_debt_after_manual_reversal(int $amount, int $paid, int $free): void
     {
         $selected = $this->makeInvoice(Carbon::parse('2027-01-01'));
         $current = $this->makeClaim($selected, 1000.0);
         $debt = $this->makeClaim($this->makeInvoice(), 500.0, ServiceTypeEnum::DEBT);
-        $this->makePayment(500.01)->update([Payment::INVOICE_ID => $selected->id]);
+        $payment = $this->makePayment(Kopecks::rubles($amount));
+        $payment->update([Payment::INVOICE_ID => $selected->id]);
+        \App\Repositories\Billing\BillingLedger::receipt($payment);
 
         $recalc = app(RecalcClaimsPaidCommand::class);
         $recalc->execute($selected->id);
-        $recalc->execute($selected->id);
-
         $this->assertSame(500.0, $this->paidOf($debt));
-        $this->assertSame(0.01, $this->paidOf($current));
-        $this->assertSame(0.0, $this->balance());
+        $this->assertSame($paid, Kopecks::from($this->paidOf($current)));
+        $this->assertSame($free, Kopecks::from($this->balance()));
+        $this->artisan('billing:reconcile')->assertSuccessful();
+
+        $original = Allocation::query()->where(Allocation::CLAIM_ID, $debt->id)->sole();
+        app(ReverseAllocationCommand::class)->execute($original->id, User::factory()->create()->id, $payment->id, 'Проверка долга');
+        $this->assertSame(0.0, $this->paidOf($debt));
+        $this->assertSame(50000 + $free, Kopecks::from($this->balance()));
+        $this->artisan('billing:reconcile')->assertSuccessful();
+
+        $recalc->execute($selected->id);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+        $recalc->execute($selected->id);
+        $this->assertNotNull($original->refresh()->reversed_at);
+        $this->assertSame(3, Allocation::query()->count());
+        $this->assertSame(500.0, $this->paidOf($debt));
+        $this->assertSame($paid, Kopecks::from($this->paidOf($current)));
+        $this->assertSame($free, Kopecks::from($this->balance()));
+        $this->artisan('billing:reconcile')->assertSuccessful();
     }
 
     public function test_allocate_all_pays_older_period_first_and_debt_before_fee(): void
