@@ -644,6 +644,59 @@ class AllocationFlowTest extends FeatureTestCase
         $this->assertSame(0.0, $this->balance());
     }
 
+    public function test_allocate_all_keeps_fifo_and_query_count_on_long_payment_histories(): void
+    {
+        $connection = Payment::query()->getConnection();
+        $command = app(AllocateAllCommand::class);
+        $counts = [];
+        foreach ([10, 1000] as $size) {
+            $this->account = Account::factory()->create();
+            $invoice = $this->makeInvoice();
+            $paid = $this->makeClaim($invoice, $size, paid: $size);
+            $history = [];
+            for ($i = 0; $i < $size; ++$i) {
+                $history[] = [
+                    Allocation::ACCOUNT_ID => $this->account->id,
+                    Allocation::PAYMENT_ID => $this->makePayment(1.0)->id,
+                    Allocation::CLAIM_ID   => $paid->id,
+                    Allocation::CLAIM_NAME => 'Оплачено',
+                    Allocation::SERVICE_ID => $paid->{Claim::SERVICE_ID},
+                    Allocation::AMOUNT     => 1,
+                    Allocation::CREATED_AT => now(),
+                ];
+            }
+            Allocation::query()->insert($history);
+            $later = $this->makePayment(2.02, Carbon::parse('2026-03-01'));
+            $first = $this->makePayment(1.01);
+            $new = $this->makeClaim($invoice, 1.02);
+            $old = $this->makeClaim($this->makeInvoice(Carbon::parse('2025-01-01')), 2.0);
+            $connection->enableQueryLog();
+            try {
+                $before = count($connection->getQueryLog());
+                $start = hrtime(true);
+                $command->execute($this->account->id);
+                $elapsed = (hrtime(true) - $start) / 1e6;
+                $counts[$size] = count($connection->getQueryLog()) - $before;
+                if (getenv('BILLING_BENCHMARK')) {
+                    fprintf(STDERR, "%d payments: %d SQL, %.2f ms\n", $size, $counts[$size], $elapsed);
+                }
+            } finally {
+                $connection->disableQueryLog();
+            }
+            $command->execute($this->account->id);
+            $rows = Allocation::query()->whereIn(Allocation::CLAIM_ID, [$old->id, $new->id])->orderBy(Allocation::ID)->get();
+            $this->assertSame([
+                [$old->id, $first->id, 101],
+                [$old->id, $later->id, 99],
+                [$new->id, $later->id, 102],
+            ], $rows->map(static fn(Allocation $row): array => [
+                $row->claim_id, $row->payment_id, Kopecks::from($row->amount),
+            ])->all());
+            $this->assertSame(0.01, $this->balance());
+        }
+        $this->assertSame($counts[10], $counts[1000]);
+    }
+
     public function test_allocate_all_skips_outcome_invoice(): void
     {
         $invoice = $this->makeInvoice(type: InvoiceTypeEnum::OUTCOME);
