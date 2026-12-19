@@ -11,6 +11,7 @@ use App\Models\Billing\Transaction;
 use Carbon\Carbon;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
 use Tests\Feature\FeatureTestCase;
 
 class MigrateAllocationsTest extends FeatureTestCase
@@ -23,6 +24,37 @@ class MigrateAllocationsTest extends FeatureTestCase
     {
         parent::setUp();
         \Illuminate\Support\Facades\DB::table('billing_state')->update(['activated_at' => null]);
+    }
+
+    public function test_activation_migration_transfers_legacy_data_once(): void
+    {
+        $this->makePaidClaim(500.0);
+        $migration = require database_path('migrations/2026_12_19_000003_activate_billing_ledger.php');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertDatabaseCount('billing_allocations', 1);
+        $this->assertDatabaseCount('billing_events', 2);
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
+    public function test_activation_migration_rejects_inconsistent_legacy_data(): void
+    {
+        $this->makePaidClaim(500.0, claimPaid: 400.0);
+        $migration = require database_path('migrations/2026_12_19_000003_activate_billing_ledger.php');
+
+        try {
+            $migration->up();
+            $this->fail('Миграция должна остановиться при расхождении');
+        }
+        catch (RuntimeException $exception) {
+            $this->assertSame('Перенос данных биллинга не завершён', $exception->getMessage());
+        }
+
+        $this->assertDatabaseHas('billing_state', ['activated_at' => null]);
+        $this->assertDatabaseCount('billing_allocations', 0);
+        $this->assertDatabaseCount('billing_events', 0);
     }
 
     public function test_unknown_date_is_preserved_and_activation_is_atomic(): void

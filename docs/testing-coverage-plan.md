@@ -48,6 +48,7 @@
 - В сценарии отмены округлённого платежа тест сопоставляет остатки карточки, кассы, профиля и админки.
 - `NotifyAboutBillingReconcileFailureCommand` проверен unit-тестом, сбой и успех задания `billing:reconcile` — feature-тестом `BillingReconcileFailureNotificationTest`.
 - `BillingExportBatchSchemaTest` проверяет схему месячных пакетов 1С: уникальность версии и состава, каскады, снимок события и отрицательные суммы сторно.
+- `MigrateAllocationsTest` проверяет автоматический перенос из миграции активации, повторный запуск и остановку без частичных записей при расхождении старых данных.
 
 ### Этап 4 — Billing/Invoice (core)
 - `SaveCommand`
