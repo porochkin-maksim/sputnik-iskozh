@@ -33,6 +33,7 @@ class PaymentController extends Controller
             text: $text,
             fullText: $text,
             files: $request->files('files', []),
+            idempotencyKey: $request->getStringOrNull('idempotencyKey'),
         );
 
         return response()->json(['success' => true, 'message' => 'Платёж отправлен на проверку']);

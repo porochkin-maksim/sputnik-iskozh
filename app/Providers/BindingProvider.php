@@ -129,6 +129,7 @@ class BindingProvider extends ServiceProvider
         $this->app->bind(ServiceRepositoryInterface::class, ServiceEloquentRepository::class);
         $this->app->bind(TransactionRepositoryInterface::class, TransactionEloquentRepository::class);
         $this->app->bind(AllocationRepositoryInterface::class, AllocationEloquentRepository::class);
+        $this->app->bind(\Core\Domains\Billing\Allocation\OperationKeyRepositoryInterface::class, \App\Repositories\Billing\OperationKeyRepository::class);
         $this->app->bind(CounterRepositoryInterface::class, CounterEloquentRepository::class);
         $this->app->bind(CounterHistoryRepositoryInterface::class, CounterHistoryEloquentRepository::class);
         $this->app->bind(OptionRepositoryInterface::class, OptionEloquentRepository::class);

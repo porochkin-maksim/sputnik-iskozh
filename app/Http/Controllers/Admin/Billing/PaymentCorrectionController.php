@@ -37,12 +37,28 @@ class PaymentCorrectionController extends Controller
             'reference'    => ['required_if:kind,refund,cancellation', 'string', 'max:255'],
             'amount'       => ['required_if:kind,refund,cancellation', 'integer', 'min:1', 'max:999999999999999'],
             'expectedFree' => ['required_if:kind,refund,cancellation', 'integer', 'min:0', 'max:999999999999999'],
+            'expectedTargetRemaining' => ['sometimes', 'integer', 'min:0', 'max:999999999999999'],
+            'expectedAmount' => ['sometimes', 'integer', 'min:1', 'max:999999999999999'],
+            'expectedCost' => ['sometimes', 'integer', 'min:1', 'max:999999999999999'],
         ]);
         $actor = lc::user()->getId();
         match ($data['kind']) {
-            'reissue' => $reissue->execute($paymentId, (int) $data['invoiceId'], $data['number'], $data['reason'], $actor),
-            'reallocate' => $reallocate->execute((int) $data['allocationId'], (int) $data['targetId'], $data['reason'], $actor, $paymentId),
-            'reversal' => $reverse->execute((int) $data['allocationId'], $actor, $paymentId, $data['reason']),
+            'reissue' => $reissue->execute(
+                $paymentId, (int) $data['invoiceId'], $data['number'], $data['reason'], $actor,
+                isset($data['expectedFree']) ? (int) $data['expectedFree'] : null,
+                isset($data['expectedCost']) ? (int) $data['expectedCost'] : null,
+            ),
+            'reallocate' => $reallocate->execute(
+                (int) $data['allocationId'], (int) $data['targetId'], $data['reason'], $actor, $paymentId,
+                isset($data['expectedFree']) ? (int) $data['expectedFree'] : null,
+                isset($data['expectedTargetRemaining']) ? (int) $data['expectedTargetRemaining'] : null,
+                isset($data['expectedAmount']) ? (int) $data['expectedAmount'] : null,
+            ),
+            'reversal' => $reverse->execute(
+                (int) $data['allocationId'], $actor, $paymentId, $data['reason'],
+                isset($data['expectedFree']) ? (int) $data['expectedFree'] : null,
+                isset($data['expectedAmount']) ? (int) $data['expectedAmount'] : null,
+            ),
             default => $debit->execute(
                 $paymentId, $data['kind'], Kopecks::rubles((int) $data['amount']),
                 $data['reference'], $data['reason'], $actor, (int) $data['expectedFree'],

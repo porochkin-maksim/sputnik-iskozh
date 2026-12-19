@@ -9,6 +9,7 @@ use App\Repositories\Shared\Cache\CacheLocator;
 use App\Repositories\Shared\DB\RepositoryTrait;
 use Core\Contracts\RepositoryDataMapperInterface;
 use Core\Domains\Billing\Invoice\InvoiceTypeEnum;
+use Core\Domains\Billing\Kopecks;
 use Core\Domains\Billing\Payment\PaymentCollection;
 use Core\Domains\Billing\Payment\PaymentEntity;
 use Core\Domains\Billing\Payment\PaymentRepositoryInterface;
@@ -55,6 +56,14 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
     {
         /** @var Payment|null $model */
         $model = $this->getModelById($id);
+
+        return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
+    }
+
+    public function findBySourceKey(string $sourceKey): ?PaymentEntity
+    {
+        /** @var Payment|null $model */
+        $model = Payment::query()->where('source_key', $sourceKey)->first();
 
         return $model ? $this->mapper->makeEntityFromRepositoryData($model) : null;
     }
@@ -156,7 +165,7 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
                         throw new ValidationException([], 'Проверьте принадлежность и доступность счёта');
                     }
                 }
-                if (!$model->account_id || $model->cost <= 0 || !$model->paid_at || \Core\Domains\Billing\Kopecks::round($model->cost) !== $model->cost) {
+                if (!$model->account_id || $model->cost <= 0 || !$model->paid_at || Kopecks::round($model->cost) !== $model->cost) {
                     throw new ValidationException([], 'Не заполнены реквизиты поступления');
                 }
             }
@@ -202,9 +211,9 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
         \App\Repositories\Shared\Cache\CacheLocator::LocalCache()->dropAll();
     }
 
-    public function reissue(int $id, int $invoiceId, string $number, string $reason, int $actor): int
+    public function reissue(int $id, int $invoiceId, string $number, string $reason, int $actor, ?int $expectedFree = null, ?int $expectedCost = null): int
     {
-        return DB::transaction(static function () use ($id, $invoiceId, $number, $reason, $actor): int {
+        return DB::transaction(static function () use ($id, $invoiceId, $number, $reason, $actor, $expectedFree, $expectedCost): int {
             $accounts = Account::query()
                 ->where('id', Payment::query()->select('account_id')->whereKey($id))
                 ->orWhere('id', Invoice::query()->select('account_id')->whereKey($invoiceId))
@@ -225,6 +234,19 @@ class PaymentEloquentRepository implements PaymentRepositoryInterface
             }
             if ($original->invoice_id) {
                 BillingWriteLock::invoice($original->invoice_id, $from);
+            }
+            if ($expectedCost !== null && $expectedCost !== Kopecks::from((float) $original->cost)) {
+                throw new ValidationException([], 'Стоимость поступления изменилась. Обновите предварительный расчёт');
+            }
+            if ($expectedFree !== null) {
+                $allocated = DB::table('billing_allocations')->where('payment_id', $id)->whereNull('reversed_at')->sum('amount');
+                $debits = DB::table('billing_events')->where('payment_id', $id)->whereIn('kind', ['refund', 'cancellation'])->sum('amount');
+                $free = Kopecks::from((float) $original->cost)
+                    - Kopecks::from((float) $allocated)
+                    + Kopecks::from((float) $debits);
+                if ($expectedFree !== $free) {
+                    throw new ValidationException([], 'Данные поступления изменились. Обновите предварительный расчёт');
+                }
             }
             $invoice = BillingWriteLock::invoice($invoiceId, $to);
             if ((int) $invoice->type === InvoiceTypeEnum::OUTCOME->value) {

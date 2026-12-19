@@ -35,10 +35,27 @@ readonly class AllocateAllCommand
      *
      * @throws ValidationException
      */
-    public function execute(int $accountId, ?int $userId = null, ?int $invoiceId = null): void
+    public function execute(int $accountId, ?int $userId = null, ?int $invoiceId = null, ?int $expectedBalance = null, ?int $expectedClaims = null): void
     {
-        $this->accountLock->exclusive($accountId, function () use ($accountId, $userId, $invoiceId): void {
+        $this->accountLock->exclusive($accountId, function () use ($accountId, $userId, $invoiceId, $expectedBalance, $expectedClaims): void {
             $balance = Kopecks::from($this->balanceService->getBalance($accountId));
+            if ($expectedBalance !== null && $expectedBalance !== $balance) {
+                throw new ValidationException([], 'Баланс участка изменился. Обновите предварительный расчёт');
+            }
+            if ($expectedClaims !== null) {
+                $claimsTotal = 0;
+                foreach ($this->getPayableInvoices($accountId, $invoiceId) as $invoice) {
+                    foreach ($this->claimService->getByInvoiceIdSorted($invoice->getId()) as $claim) {
+                        $claimCost = Kopecks::from((float) $claim->getPayable()) - Kopecks::from((float) ($claim->getPaid() ?? 0));
+                        if ($claimCost > 0) {
+                            $claimsTotal += $claimCost;
+                        }
+                    }
+                }
+                if ($expectedClaims !== $claimsTotal) {
+                    throw new ValidationException([], 'Сумма услуг изменилась. Обновите предварительный расчёт');
+                }
+            }
             if ($balance <= 0) {
                 return;
             }

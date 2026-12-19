@@ -179,8 +179,10 @@ const payClaimDialog = ref({
     claim: null,
     cost : 0,
 });
+const payClaimKey = ref(null);
 
 const onPayClaim = async (claim) => {
+    payClaimKey.value = null;
     payClaimDialog.value = {
         show : true,
         claim: claim,
@@ -209,16 +211,25 @@ const confirmPayClaim = async () => {
     const cost  = payClaimDialog.value.cost;
     if ( ! claim || cost <= 0) return;
 
+    if (!payClaimKey.value) {
+        payClaimKey.value = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
     try {
         await ApiAdminPaymentManagePayClaim({}, {
-            claim_id: claim.id,
-            cost    : cost,
+            claim_id      : claim.id,
+            cost          : cost,
+            idempotencyKey: payClaimKey.value,
         });
         showInfo('Услуга оплачена');
+        payClaimKey.value = null;
         payClaimDialog.value.show = false;
         reloadList.value = true;
     }
     catch (error) {
+        if (error.response) {
+            payClaimKey.value = null;
+        }
         parseResponseErrors(error);
     }
 };

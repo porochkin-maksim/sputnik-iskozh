@@ -22,6 +22,11 @@ readonly class PaymentService
         return $this->paymentRepository->getById($id);
     }
 
+    public function findBySourceKey(string $sourceKey): ?PaymentEntity
+    {
+        return $this->paymentRepository->findBySourceKey($sourceKey);
+    }
+
     public function save(PaymentEntity $payment): PaymentEntity
     {
         return $this->paymentRepository->save($payment);

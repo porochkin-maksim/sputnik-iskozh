@@ -15,12 +15,14 @@ interface PaymentRepositoryInterface
 
     public function getById(?int $id): ?PaymentEntity;
 
+    public function findBySourceKey(string $sourceKey): ?PaymentEntity;
+
     public function getByIds(array $ids): PaymentSearchResponse;
 
     public function recordDebit(int $paymentId, string $kind, float $amount, string $reference, string $reason, int $userId): void;
 
     /** @return int ID участка нового поступления */
-    public function reissue(int $id, int $invoiceId, string $number, string $reason, int $actor): int;
+    public function reissue(int $id, int $invoiceId, string $number, string $reason, int $actor, ?int $expectedFree = null, ?int $expectedCost = null): int;
 
     public function deleteById(?int $id): bool;
 }

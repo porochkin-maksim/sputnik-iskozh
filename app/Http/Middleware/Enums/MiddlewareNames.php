@@ -16,4 +16,5 @@ enum MiddlewareNames: string
     public const string THROTTLE         = 'throttle';
     public const string VERIFIED         = 'verified';
     public const string ADMIN           = 'admin';
+    public const string TREASURY        = 'treasury';
 }

@@ -212,6 +212,7 @@ const amount     = ref(0);
 const success    = ref(false);
 const pending    = ref(false);
 const paidAmount = ref(0);
+const idempotencyKey = ref(null);
 
 const presets = [100, 1000, 5000];
 
@@ -267,6 +268,7 @@ const hasUnselectedClaims = computed(() => {
 });
 
 function toggleClaim (claimId) {
+    idempotencyKey.value = null;
     const claim = unpaidClaims.value.find(c => c.id === claimId);
     if (!claim) {
         return;
@@ -311,6 +313,7 @@ function toggleClaim (claimId) {
 }
 
 function setAllocation (claimId, event) {
+    idempotencyKey.value = null;
     const val   = parseFloat(event.target.value);
     const claim = unpaidClaims.value.find(c => c.id === claimId);
     if (!claim) {
@@ -360,6 +363,7 @@ watch(() => props.visible, (val) => {
     if (val) {
         roundCash.value = false;
         errorMessage.value = '';
+        idempotencyKey.value = null;
         amount.value        = Math.max(0, amountToPay.value);
         success.value       = false;
         allocationMap.value = {};
@@ -374,7 +378,12 @@ onBeforeUnmount(() => {
 });
 
 watch(amount, () => {
+    idempotencyKey.value = null;
     reconcileAllocations();
+});
+
+watch(roundCash, () => {
+    idempotencyKey.value = null;
 });
 
 function reconcileAllocations () {
@@ -428,9 +437,21 @@ async function submitPayment () {
 
     const allocations = Object.entries(allocationMap.value)
         .filter(([, v]) => v.checked && v.amount > 0)
-        .map(([claimId, v]) => ({ claim_id: parseInt(claimId), amount: v.amount }));
+        .map(([claimId, v]) => {
+            const id    = parseInt(claimId);
+            const claim = unpaidClaims.value.find(c => c.id === id);
+            return {
+                claim_id      : id,
+                amount        : v.amount,
+                expected_delta: Math.round((claim?.delta ?? 0) * 100),
+            };
+        });
 
     const payAmount = roundCash.value ? rounded.value : Math.round(amount.value * 100) / 100;
+
+    if (!idempotencyKey.value) {
+        idempotencyKey.value = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
 
     try {
         const { ApiTreasuryPay } = await import('@api');
@@ -438,6 +459,8 @@ async function submitPayment () {
             account_id: props.accountId,
             amount    : payAmount,
             allocations: roundCash.value ? [] : allocations,
+            idempotencyKey: idempotencyKey.value,
+            expectedBalance: Math.round((props.accountBalance ?? 0) * 100),
             ...(roundCash.value ? { round_invoice_id: props.invoice.id, cash_cents: cashCents.value } : {}),
         });
         paidAmount.value = payAmount;
@@ -445,6 +468,9 @@ async function submitPayment () {
         emit('paid');
     }
     catch (error) {
+        if (error.response) {
+            idempotencyKey.value = null;
+        }
         errorMessage.value = error.response?.data?.message ?? 'Не удалось подтвердить платёж. Проверьте состояние счёта.'
     }
     finally {

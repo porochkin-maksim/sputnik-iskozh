@@ -130,11 +130,18 @@ const submit = async () => {
     const data = { kind: props.kind, reason: reason.value };
     if (props.event) {
         data.allocationId = props.event.allocationId;
-        if (target.value) data.targetId = targetId.value;
+        data.expectedAmount = props.event.amount;
+        data.expectedFree = props.billing.free;
+        if (target.value) {
+            data.targetId = targetId.value;
+            data.expectedTargetRemaining = target.value.remaining;
+        }
     }
     else if (props.kind === 'reissue') {
         data.invoiceId = invoiceId.value;
         data.number = number.value;
+        data.expectedFree = props.billing.free;
+        data.expectedCost = props.billing.cost;
     }
     else {
         data.reference = reference.value;

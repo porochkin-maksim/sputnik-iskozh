@@ -33,6 +33,7 @@ describe('Округление наличных', () => {
         await flushPromises();
         expect(ApiTreasuryPay).toHaveBeenCalledWith({}, {
             account_id: 7, amount: 1134, round_invoice_id: 91, cash_cents: 113437, allocations: [],
+            idempotencyKey: expect.any(String), expectedBalance: 10020,
         });
         wrapper.unmount();
     });

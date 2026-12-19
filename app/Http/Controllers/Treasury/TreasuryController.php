@@ -261,6 +261,8 @@ class TreasuryController extends Controller
             $paymentId = $this->treasuryPayment->execute(
                 $accountId, $amount, $allocations, lc::user()->getId(),
                 $request->getIntOrNull('round_invoice_id'), $request->getIntOrNull('cash_cents'),
+                $request->getStringOrNull('idempotencyKey'),
+                $request->getIntOrNull('expectedBalance'),
             );
         }
         catch (ValidationException $e) {

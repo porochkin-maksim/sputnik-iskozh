@@ -313,10 +313,13 @@ class PaymentManageController extends Controller
             'totalPayments' => $balance,
             'canCover'      => Kopecks::from($balance) >= $totalClaimsCost,
             'willPay'       => min($balance, Kopecks::rubles($totalClaimsCost)),
+            'totalClaimsCents' => $totalClaimsCost,
+            'balanceCents'  => Kopecks::from((float) $balance),
+            'willPayCents'  => min(Kopecks::from((float) $balance), $totalClaimsCost),
         ]);
     }
 
-    public function payAll(int $invoiceId): JsonResponse
+    public function payAll(DefaultRequest $request, int $invoiceId): JsonResponse
     {
         if ( ! lc::roleDecorator()->can(PermissionEnum::PAYMENTS_EDIT)) {
             abort(403);
@@ -328,7 +331,13 @@ class PaymentManageController extends Controller
         }
 
         if ($invoice?->getAccountId()) {
-            $this->allocateAllCommand->execute($invoice->getAccountId(), lc::user()->getId(), $invoiceId);
+            $this->allocateAllCommand->execute(
+                $invoice->getAccountId(),
+                lc::user()->getId(),
+                $invoiceId,
+                $request->getIntOrNull('expectedBalance'),
+                $request->getIntOrNull('expectedClaims'),
+            );
         }
 
         return response()->json(true);
@@ -344,6 +353,8 @@ class PaymentManageController extends Controller
             $request->getInt('claim_id'),
             BillingDecimal::input($request->input('cost'), 'cost'),
             lc::user()->getId(),
+            null,
+            $request->getStringOrNull('idempotencyKey'),
         );
 
         return response()->json(true);

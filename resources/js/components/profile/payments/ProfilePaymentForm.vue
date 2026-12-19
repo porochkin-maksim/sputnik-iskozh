@@ -89,6 +89,7 @@
 import {
     ref,
     computed,
+    watch,
 }                            from 'vue';
 import { useResponseError }  from '@composables/useResponseError';
 import { useUploadProgress } from '@composables/useUploadProgress';
@@ -104,6 +105,11 @@ const cost       = ref('');
 const name       = ref('');
 const file       = ref(null);
 const fileInput  = ref(null);
+const idempotencyKey = ref(null);
+
+watch([cost, name, file], () => {
+    idempotencyKey.value = null;
+});
 
 const canSubmit  = computed(() => cost.value > 0 && file.value && !loading.value);
 
@@ -136,6 +142,10 @@ const submitForm = async () => {
         formData.append('name', name.value);
     }
     formData.append('files[0]', file.value);
+    if (!idempotencyKey.value) {
+        idempotencyKey.value = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+    formData.append('idempotencyKey', idempotencyKey.value);
 
     try {
         const response = await apiClient.post('/home/payments/json/send', formData, {
@@ -146,6 +156,9 @@ const submitForm = async () => {
         closeForm();
     }
     catch (error) {
+        if (error.response) {
+            idempotencyKey.value = null;
+        }
         parseResponseErrors(error);
     }
     finally {

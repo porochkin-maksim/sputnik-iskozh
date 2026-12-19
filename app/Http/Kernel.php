@@ -69,5 +69,6 @@ class Kernel extends HttpKernel
         MiddlewareNames::THROTTLE         => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         MiddlewareNames::VERIFIED         => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         MiddlewareNames::ADMIN             => \App\Http\Middleware\AdminMiddleware::class,
+        MiddlewareNames::TREASURY          => \App\Http\Middleware\TreasuryMiddleware::class,
     ];
 }

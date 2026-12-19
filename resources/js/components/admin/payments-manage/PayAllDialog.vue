@@ -123,7 +123,10 @@ const confirm = async () => {
 
     loading.value = true;
     try {
-        await ApiAdminPaymentManagePayAll(props.invoiceId);
+        await ApiAdminPaymentManagePayAll(props.invoiceId, {}, {
+            expectedBalance: info.value?.balanceCents ?? null,
+            expectedClaims : info.value?.totalClaimsCents ?? null,
+        });
         showInfo('Услуги оплачены');
         emit('paid');
         emit('close');

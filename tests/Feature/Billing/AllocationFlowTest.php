@@ -222,6 +222,7 @@ class AllocationFlowTest extends FeatureTestCase
         $user->accounts()->attach($this->account->id);
         $this->grantPermission($user, PermissionEnum::ADMIN_ACCESS);
         $this->grantPermission($user, PermissionEnum::PAYMENTS_EDIT);
+        $this->grantPermission($user, PermissionEnum::TREASURY_ACCESS);
         $invoice = $this->makeInvoice();
         $claim = $this->makeClaim($invoice, 1234.57);
         $recalc = app(RecalcClaimsPaidCommand::class);
@@ -406,7 +407,10 @@ class AllocationFlowTest extends FeatureTestCase
             Period::query()->whereKey($invoice->period_id)->update(['is_closed' => false]);
         }
         $this->assertDatabaseCount('payments', 1);
-        $this->postJson($url, $data)->assertOk();
+        $this->postJson($url, array_replace($data, ['expectedCost' => 7000, 'expectedFree' => 0]))->assertUnprocessable();
+        $this->postJson($url, array_replace($data, ['expectedCost' => 7001, 'expectedFree' => 1]))->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 1);
+        $this->postJson($url, array_replace($data, ['expectedCost' => 7001, 'expectedFree' => 0]))->assertOk();
         $this->postJson($url, $data)->assertUnprocessable();
         $import->execute($input);
         $this->assertDatabaseCount('payments', 2);
@@ -1098,6 +1102,155 @@ class AllocationFlowTest extends FeatureTestCase
 
         $this->assertSame(0.0, $this->paidOf($claim));
         $this->assertSame(500.0, $this->balance());
+    }
+
+    public function test_treasury_payment_retry_with_idempotency_key_and_stale_snapshots(): void
+    {
+        $user = $this->createAdminUser();
+        $this->grantPermission($user, PermissionEnum::TREASURY_ACCESS);
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 50.0);
+        app(RecalcClaimsPaidCommand::class)->execute($invoice->id, false);
+        $this->actingAs($user);
+        \lc::reset();
+        $url = route(RouteNames::TREASURY_PAY);
+        $payload = [
+            'account_id' => $this->account->id,
+            'amount' => 50,
+            'allocations' => [['claim_id' => $claim->id, 'amount' => 50, 'expected_delta' => 5000]],
+            'idempotencyKey' => 'treasury-1',
+            'expectedBalance' => 0,
+        ];
+        $paymentId = $this->postJson($url, $payload)->assertOk()->json('paymentId');
+
+        $this->postJson($url, $payload)->assertOk()->assertJsonPath('paymentId', $paymentId);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('billing_allocations', 1);
+        $this->assertSame(50.0, $this->paidOf($claim));
+        $this->assertSame(0.0, $this->balance());
+
+        $this->postJson($url, array_replace($payload, ['idempotencyKey' => 'treasury-2', 'expectedBalance' => 100]))
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 1);
+
+        $this->postJson($url, array_replace($payload, ['idempotencyKey' => 'treasury-3']))
+            ->assertUnprocessable();
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('billing_allocations', 1);
+        $this->assertSame(0.0, $this->balance());
+    }
+
+    public function test_correction_operations_reject_stale_previews(): void
+    {
+        if (User::query()->find(UserIdEnum::OWNER) === null) {
+            User::factory()->create(['id' => UserIdEnum::OWNER]);
+        }
+        $admin = $this->createAdminUser();
+        $this->grantPermission($admin, PermissionEnum::ADMIN_ACCESS);
+        $this->grantPermission($admin, PermissionEnum::PAYMENTS_EDIT);
+        $invoice = $this->makeInvoice();
+        $source = $this->makeClaim($invoice, 40.0);
+        $target = $this->makeClaim($invoice, 50.0);
+        $payment = $this->makePayment(100.0);
+        \App\Repositories\Billing\BillingLedger::receipt($payment);
+        app(AllocateCommand::class)->execute($source->id, 40.0);
+        $allocation = Allocation::query()->sole();
+        $view = route(RouteNames::ADMIN_PAYMENT_MANAGE_VIEW, $payment->id);
+        $correction = route(RouteNames::ADMIN_PAYMENT_MANAGE_CORRECTION, $payment->id);
+        $this->actingAs($admin);
+        \lc::reset();
+        $move = [
+            'kind' => 'reallocate', 'allocationId' => $allocation->id, 'targetId' => $target->id,
+            'reason' => 'Исправление', 'expectedFree' => 6000, 'expectedTargetRemaining' => 5000,
+            'expectedAmount' => 4000,
+        ];
+        $this->getJson($view)->assertOk()->assertJsonPath('billing.free', 6000);
+        $this->postJson($correction, array_replace($move, ['expectedTargetRemaining' => 4999]))->assertUnprocessable();
+        $this->postJson($correction, array_replace($move, ['expectedFree' => 5999]))->assertUnprocessable();
+        $this->postJson($correction, array_replace($move, ['expectedAmount' => 3999]))->assertUnprocessable();
+        $this->assertNull($allocation->refresh()->reversed_at);
+        $this->postJson($correction, $move)->assertOk();
+
+        $history = $this->getJson($view)->assertOk()->json('billing.events');
+        $active = collect($history)->first(fn(array $event): bool => $event['canCorrect']
+            && $event['kind'] === 'allocation' && $event['allocationId'] !== $allocation->id);
+        $this->assertNotNull($active);
+        $refund = [
+            'kind' => 'refund', 'amount' => 1000, 'expectedFree' => 6000,
+            'reference' => 'R-1', 'reason' => 'Возврат',
+        ];
+        $this->postJson($correction, $refund)->assertOk();
+        $reverse = [
+            'kind' => 'reversal', 'allocationId' => $active['allocationId'], 'reason' => 'Сторно',
+            'expectedFree' => 6000, 'expectedAmount' => $active['amount'],
+        ];
+        $this->postJson($correction, $reverse)->assertUnprocessable();
+        $this->postJson($correction, array_replace($reverse, ['expectedFree' => 5000, 'expectedAmount' => $active['amount'] + 1]))
+            ->assertUnprocessable();
+        $this->postJson($correction, array_replace($reverse, ['expectedFree' => 5000]))->assertOk();
+        $this->artisan('billing:reconcile')->assertSuccessful();
+    }
+
+    public function test_pay_all_rejects_stale_preview(): void
+    {
+        if (User::query()->find(UserIdEnum::OWNER) === null) {
+            User::factory()->create(['id' => UserIdEnum::OWNER]);
+        }
+        $admin = $this->createAdminUser();
+        $this->grantPermission($admin, PermissionEnum::ADMIN_ACCESS);
+        $this->grantPermission($admin, PermissionEnum::PAYMENTS_EDIT);
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 50.0);
+        $payment = $this->makePayment(100.0);
+        \App\Repositories\Billing\BillingLedger::receipt($payment);
+        $this->actingAs($admin);
+        \lc::reset();
+        $preview = $this->getJson(route(RouteNames::ADMIN_PAYMENT_MANAGE_CAN_PAY_ALL, $invoice->id))
+            ->assertOk()
+            ->assertJsonPath('totalClaimsCents', 5000)
+            ->assertJsonPath('balanceCents', 10000)
+            ->assertJsonPath('willPayCents', 5000)
+            ->json();
+        app(AllocateCommand::class)->execute($claim->id, 10.0);
+        $url = route(RouteNames::ADMIN_PAYMENT_MANAGE_PAY_ALL, $invoice->id);
+        $this->postJson($url, [
+            'expectedBalance' => $preview['balanceCents'],
+            'expectedClaims' => $preview['totalClaimsCents'],
+        ])->assertUnprocessable();
+        $this->assertSame(10.0, $this->paidOf($claim));
+        $this->assertSame(90.0, $this->balance());
+        $this->postJson($url, ['expectedBalance' => 9000, 'expectedClaims' => 5000])->assertUnprocessable();
+        $this->postJson($url, ['expectedBalance' => 9000, 'expectedClaims' => 4000])->assertOk();
+        $this->assertSame(50.0, $this->paidOf($claim));
+        $this->assertSame(50.0, $this->balance());
+    }
+
+    public function test_pay_claim_retry_with_idempotency_key_is_ignored(): void
+    {
+        if (User::query()->find(UserIdEnum::OWNER) === null) {
+            User::factory()->create(['id' => UserIdEnum::OWNER]);
+        }
+        $admin = $this->createAdminUser();
+        $this->grantPermission($admin, PermissionEnum::ADMIN_ACCESS);
+        $this->grantPermission($admin, PermissionEnum::PAYMENTS_EDIT);
+        $invoice = $this->makeInvoice();
+        $claim = $this->makeClaim($invoice, 50.0);
+        $payment = $this->makePayment(100.0);
+        \App\Repositories\Billing\BillingLedger::receipt($payment);
+        $this->actingAs($admin);
+        \lc::reset();
+        $url = route(RouteNames::ADMIN_PAYMENT_MANAGE_PAY_CLAIM);
+        $payload = ['claim_id' => $claim->id, 'cost' => 20, 'idempotencyKey' => 'claim-1'];
+
+        $this->postJson($url, $payload)->assertOk();
+        $this->postJson($url, $payload)->assertOk();
+        $this->assertSame(20.0, $this->paidOf($claim));
+        $this->assertSame(1, Allocation::query()->count());
+        $this->assertSame(80.0, $this->balance());
+
+        $this->postJson($url, array_replace($payload, ['cost' => 10]))->assertUnprocessable();
+        $this->assertSame(20.0, $this->paidOf($claim));
+        $this->assertSame(1, Allocation::query()->count());
     }
 
     private function grantPermission(User $user, PermissionEnum $permission): void

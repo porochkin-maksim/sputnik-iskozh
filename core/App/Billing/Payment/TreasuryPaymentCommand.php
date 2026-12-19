@@ -30,13 +30,30 @@ readonly class TreasuryPaymentCommand
     {
     }
 
-    public function execute(int $accountId, float $amount, array $allocations, int $userId, ?int $invoiceId = null, ?int $cashCents = null): ?int
+    public function execute(int $accountId, float $amount, array $allocations, int $userId, ?int $invoiceId = null, ?int $cashCents = null, ?string $idempotencyKey = null, ?int $expectedBalance = null): ?int
     {
         if ($amount < 0 || Kopecks::round($amount) !== $amount || ($amount === 0.0 && !$allocations)) {
             throw new ValidationException([], 'Проверьте сумму кассовой операции');
         }
 
-        return $this->lock->exclusive($accountId, function () use ($accountId, $amount, $allocations, $userId, $invoiceId, $cashCents): ?int {
+        $sourceKey = $idempotencyKey !== null && trim($idempotencyKey) !== ''
+            ? 'treasury:' . hash('sha256', trim($idempotencyKey))
+            : null;
+
+        return $this->lock->exclusive($accountId, function () use ($accountId, $amount, $allocations, $userId, $invoiceId, $cashCents, $sourceKey, $expectedBalance): ?int {
+            if ($sourceKey !== null) {
+                $existing = $this->payments->findBySourceKey($sourceKey);
+                if ($existing !== null) {
+                    if ($existing->getAccountId() !== $accountId || Kopecks::from((float) $existing->getCost()) !== Kopecks::from($amount)) {
+                        throw new ValidationException([], 'Операция с таким ключом уже проведена с другими реквизитами');
+                    }
+
+                    return $existing->getId();
+                }
+            }
+            if ($expectedBalance !== null && $expectedBalance !== Kopecks::from($this->balance->getBalance($accountId))) {
+                throw new ValidationException([], 'Баланс участка изменился. Обновите данные и проверьте платёж');
+            }
             if ($invoiceId !== null || $cashCents !== null) {
                 if (!$invoiceId || !$cashCents || $allocations || $amount <= 0) {
                     throw new ValidationException([], 'Округление доступно только при полной оплате счёта');
@@ -46,6 +63,9 @@ readonly class TreasuryPaymentCommand
             $paymentId = null;
             if ($amount > 0) {
                 $data = ['channel' => 'cash', 'actor_id' => $userId];
+                if ($sourceKey !== null) {
+                    $data['source_key'] = $sourceKey;
+                }
                 if (isset($parts)) {
                     $data['rounding_cents'] = array_sum($parts);
                     $data['rounding_invoice_id'] = $invoiceId;
@@ -62,7 +82,17 @@ readonly class TreasuryPaymentCommand
                 $this->rounding->apply($invoiceId, $paymentId, $userId, $parts);
             }
             foreach ($allocations as $row) {
-                $this->allocate->execute((int) ($row['claim_id'] ?? 0), BillingDecimal::input($row['amount'] ?? null, 'allocations'), $userId, $accountId);
+                $expectedRemaining = isset($row['expected_delta']) && is_numeric($row['expected_delta'])
+                    ? (int) $row['expected_delta']
+                    : null;
+                $this->allocate->execute(
+                    (int) ($row['claim_id'] ?? 0),
+                    BillingDecimal::input($row['amount'] ?? null, 'allocations'),
+                    $userId,
+                    $accountId,
+                    null,
+                    $expectedRemaining,
+                );
             }
 
             return $paymentId;
