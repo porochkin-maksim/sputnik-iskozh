@@ -71,7 +71,7 @@ class PeriodDataTruncate extends Command
             return;
         }
 
-        if ( ! $this->confirm('Вы уверены, что хотите удалить выбранные данные? Это действие необратимо!')) {
+        if ( ! $force && ! $this->confirm('Вы уверены, что хотите удалить выбранные данные? Это действие необратимо!')) {
             $this->info('Операция отменена');
 
             return;
