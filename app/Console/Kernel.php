@@ -2,10 +2,12 @@
 
 namespace App\Console;
 
+use App\Jobs\Billing\NotifyAboutBillingReconcileFailureJob;
 use App\Services\Queue\QueueEnum;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 
 class Kernel extends ConsoleKernel
 {
@@ -16,7 +18,10 @@ class Kernel extends ConsoleKernel
 
         $schedule->command('billing:reconcile')->dailyAt('04:15')
             ->appendOutputTo($this->scheduleLogPath('billing-reconcile'))
-            ->onFailure(static fn() => \Illuminate\Support\Facades\Log::critical('Расхождения в биллинге, проверьте billing:reconcile'));
+            ->onFailure(static function (): void {
+                Log::critical('Расхождения в биллинге, проверьте billing:reconcile');
+                NotifyAboutBillingReconcileFailureJob::dispatch();
+            });
 
         $this->scheduleQueues($schedule);
         $this->scheduleLocksCleanup($schedule);
